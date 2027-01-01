@@ -98,6 +98,11 @@ jobs:
           for size in 568x320 844x390 1024x768; do
             python release_guard.py --scenario examples/consumer/scenario.json --output "reports/consumer-$size" --viewport "$size" --touch
           done
+      - name: Reopen actual migrated saves before any new action
+        run: |
+          python release_guard.py --scenario demo/scenario-reopen.json --output reports/reopen --strict-migration
+          python release_guard.py --scenario demo/scenario-native-reopen.json --output reports/native-reopen --strict-migration
+          python release_guard.py --scenario examples/consumer/scenario-reopen.json --output reports/consumer-reopen --strict-migration
       - name: Verify production-like build omits the QA bridge
         run: python examples/consumer/check_production.py
       - name: Render real diagnostic report with desktop and narrow viewport
@@ -155,6 +160,9 @@ jobs:
             reports/consumer-*/report.json
             reports/consumer-*/junit.xml
             reports/consumer-*/*.png
+            reports/reopen/*
+            reports/native-reopen/*
+            reports/consumer-reopen/*
             reports/*/report.html
           if-no-files-found: warn
           retention-days: 7
