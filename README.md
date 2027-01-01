@@ -70,14 +70,14 @@ Add a small QA-only GDScript adapter over actual controls and read-only state, t
 }
 ```
 
-The runner accepts only declared local builds, named control clicks, literal expectations and restarts. Exit code 0 passes, 1 indicates scenario failure, and 2 means invalid input or setup.
+The runner accepts only declared local builds, named control clicks, literal and stable expectations, and restarts. [Strict migration mode](docs/strict-migration.md) checks declared build identity and persistence after reopening. Exit code 0 passes, 1 indicates scenario failure, and 2 means invalid input or setup.
 
 [Integration guide and complete consumer example](docs/integration.md) · [Usage and CLI options](docs/usage.md)
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53200838670): 35 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
-- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53199808013): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53202227018): 42 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53202227025): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
 - [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53200838798): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 
