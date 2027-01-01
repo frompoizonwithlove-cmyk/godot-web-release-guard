@@ -12,12 +12,12 @@ The project focuses on preventing web-release regressions that can silently affe
 - Ordered release matrix with fresh browser profiles and one aggregated result across multiple declared scenarios.
 - Consumer example with mouse and emulated touch; QA adapter absent in production-like export.
 
-## Next milestones
+## Later milestones (not in 0.1.1)
 
 | Priority | Feature | Acceptance condition |
 |---|---|---|
-| P0 | Expanded migration fixtures | Add a third real Godot schema. |
-| P1 | Android release verification (planned) | Two synthetic Godot APKs on a dedicated emulator: preserve progress across update and restart; reject a known-broken migration. Physical devices remain separate validation. |
+| P1 | Expanded migration fixtures | Add a third real Godot schema. |
+| P1 | Android release verification (deferred) | Two synthetic Godot APKs on a dedicated emulator: preserve progress across update and restart; reject a known-broken migration. Physical devices remain separate validation. |
 | P1 | Native Windows export verification | Reproduce the full official Godot build and persistence matrix on Windows CI. |
 | P1 | Opt-in PWA release check | Test online installation, offline restart, update and another offline restart; detect stale or missing assets without erasing saves. |
 | P2 | Broader device and browser evidence | Add only documented, reproducible coverage; keep actual devices distinct from emulation. |

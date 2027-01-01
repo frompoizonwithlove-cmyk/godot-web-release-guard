@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — reliability improvements
+## 0.1.1 — Web release QA, 2027-01-02
 - Expose the release matrix as a reusable Action input, check workspace-contained paths, and summarize independent case results with preserved failure evidence.
 - Extend the official Godot fixture matrix to verify corrupt synthetic saves remain unchanged during an upgrade and restart in both localStorage and native FileAccess; add isolated known-broken reset controls.
 - Add an ordered release matrix (`--suite`) with independently isolated browser profiles, per-case strict migration, continued execution after a failure, aggregate HTML/JSON/JUnit evidence, and a single exit verdict.

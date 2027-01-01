@@ -8,6 +8,8 @@
 
 </div>
 
+**Version 0.1.1 · Web release QA · MIT**
+
 ## A release gate for browser games
 
 Godot Web Release Guard checks whether saved game progress survives a real browser restart and an upgrade from one local Godot Web build to another.
@@ -64,7 +66,7 @@ python examples/consumer/build.py
 godot-release-guard --suite release-suite.example.json --output reports/matrix
 ```
 
-The matrix is also available as a reusable GitHub Action input. Each named case gets a fresh disposable browser profile. A failed case does not prevent subsequent cases from running. The summary links the HTML evidence from each case. See [matrix usage](docs/usage.md#release-matrix). Cross-platform Android validation is still planned.
+The matrix is also available as a reusable GitHub Action input. Each named case gets a fresh disposable browser profile. A failed case does not prevent subsequent cases from running. The summary links the HTML evidence from each case. See [matrix usage](docs/usage.md#release-matrix). Android and PWA/offline installation validation are not part of this Web release.
 
 ## Integrate your game
 
@@ -91,15 +93,15 @@ The runner accepts only declared local builds, named control clicks, literal and
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284970): 53 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53212181735): 56 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
 - [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284840): eleven Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
-- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53209837353): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
+- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53212181703): Windows and Linux checked a passing update, a deliberate failure, and a two-case release matrix through the composite Action, retaining every report.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 
 [Detailed verification and boundaries](docs/verification.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Scope and contributing
 
-This is an independent early-stage project, not affiliated with or endorsed by Godot Engine or OpenAI. It complements in-engine testing tools; it is not a security sandbox, a production monitor or a replacement for device testing. Use authorized local builds and synthetic saves, and review reports before sharing.
+This is an independent early-stage Web release tool, not affiliated with or endorsed by Godot Engine or OpenAI. It complements in-engine testing tools; it is not a security sandbox, a production monitor or a replacement for device testing. Use authorized local builds and synthetic saves, and review reports before sharing.
 
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

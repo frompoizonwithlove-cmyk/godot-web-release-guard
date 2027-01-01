@@ -26,7 +26,7 @@ python tools/smoke.py --check-installed
 
 On Linux, if browser system dependencies are missing, use `python -m playwright install --with-deps chromium`. Install inside a virtual environment if your machine manages Python globally. The smoke command automatically finds the installed Chromium, runs the complete test suite, rejects any skipped tests, then invokes the installed CLI in a temporary directory with a six-step browser persistence scenario. Use `--chromium /path/to/chromium` to test a specific browser executable.
 
-The installable CLI is `godot-release-guard`. This is a source install from the repository, not a package published to PyPI. The original `python release_guard.py` command still works.
+The installable CLI is `godot-release-guard`. Version 0.1.1 is installed from the repository or a reviewed CI-built wheel, not from PyPI. The original `python release_guard.py` command still works.
 
 For fast core-only development checks, `python -m unittest discover -s tests -v` may skip browser tests unless `RELEASE_GUARD_BROWSER` is set. Such a run is not a full release smoke result. Use `python tools/smoke.py` for full source validation.
 
