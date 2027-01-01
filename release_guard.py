@@ -141,6 +141,8 @@ def write_html_report(report, output):
     not_reached = planned-len(steps)
     rows = "".join(
         f'<tr><td>{step["n"]}</td><td>{esc(step["operation"])}</td>'
+        f'<td><code>{esc(", ".join(step["detail"]) if isinstance(step.get("detail"),list) else step.get("detail") or "—")}</code></td>'
+        f'<td>{esc(step.get("duration_ms","—"))}</td>'
         f'<td class="{"good" if step["passed"] else "bad"}">{"PASS" if step["passed"] else "FAIL"}</td></tr>'
         for step in steps
     )
@@ -198,7 +200,7 @@ footer{{margin-top:24px;color:#a7b5ca;font-size:13px}}
 <section><h2>Outcome</h2><p>{esc("Scenario completed successfully." if report['passed'] else ("State mismatch at step "+str(next((step["n"] for step in steps if not step["passed"]),len(steps))) if detail_rows else "Scenario did not pass."))}</p>
 <details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></section>
 <section><h2>Expected vs actual</h2>{detail}</section>
-<section><h2>Step timeline</h2><p>{not_reached} not reached</p><div class="scroll"><table><thead><tr><th>Step</th><th>Operation</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></div></section>
+<section><h2>Step timeline</h2><p>{not_reached} not reached</p><div class="scroll"><table><thead><tr><th>Step</th><th>Operation</th><th>Detail</th><th>Duration (ms)</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 <section><h2>Browser evidence</h2>{visual}</section>
 <section><h2>Browser diagnostics</h2>{errors}</section>
 <section><h2>Build manifests</h2><ul>{builds}</ul><p>File hashes are included in the companion JSON report.</p></section>
@@ -220,17 +222,26 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        self.serve_file(send_body=True)
+
+    def do_HEAD(self):
+        self.serve_file(send_body=False)
+
+    def serve_file(self, send_body):
         path = resolve_file(self.server.root, self.path)
         if path is None:
             self.send_error(404)
             return
         self.send_response(200)
-        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+        mime = {".wasm":"application/wasm", ".js":"text/javascript", ".mjs":"text/javascript", ".pck":"application/octet-stream"}.get(path.suffix.lower())
+        self.send_header("Content-Type", mime or mimetypes.guess_type(path)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(path.stat().st_size))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         self.end_headers()
+        if not send_body:
+            return
         try:
             with path.open("rb") as f:
                 while data := f.read(1024*1024):
@@ -246,6 +257,8 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if type(touch) is not bool:
         raise ValueError("Touch must be a boolean")
     width,height=viewport
+    if type(timeout_ms) is not int or not 100 <= timeout_ms <= 120000:
+        raise ValueError("timeout_ms must be between 100 and 120000")
     if type(settle_ms) is not int or not 100 <= settle_ms <= 5000:
         raise ValueError("settle_ms must be between 100 and 5000")
     manifests = {key:manifest(path) for key,path in builds.items()}
@@ -254,7 +267,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
+    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"timeout_ms":timeout_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
     started = time.monotonic()
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -334,41 +347,51 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                 current = None
                 for index,step in enumerate(steps,1):
                     op,val = next(iter(step.items()))
-                    record={"n":index,"operation":op,"passed":False}
+                    record={"n":index,"operation":op,"passed":False,"detail":list(val) if op=="expect" else (val if op in ("load","click") else None)}
                     report["steps"].append(record)
-                    if op=="load":
-                        current=val
-                        start(current)
-                    elif op=="restart":
-                        start(current)
-                    elif op=="click":
-                        coord=page.evaluate("(key) => window.__releaseGuard.targets()[key] ?? null",val)
-                        if not isinstance(coord,list) or len(coord)!=2 or not all(type(v) in (float,int) and math.isfinite(v) for v in coord) or not (0<=coord[0]<width and 0<=coord[1]<height):
-                            raise RuntimeError(f"Missing or invalid target: {val}")
-                        if touch:
-                            page.touchscreen.tap(*coord)
-                        else:
-                            page.mouse.click(*coord)
-                    elif op=="expect":
-                        try:
-                            deadline = time.monotonic() + timeout_ms / 1000
+                    step_started=time.monotonic()
+                    try:
+                        if op=="load":
+                            current=val
+                            start(current)
+                        elif op=="restart":
+                            start(current)
+                        elif op=="click":
+                            deadline=time.monotonic()+timeout_ms/1000
                             while True:
-                                observed = page.evaluate(COMPARE_SNAPSHOT,val)
-                                if observed["ok"]:
-                                    break
+                                coord=page.evaluate("(key) => window.__releaseGuard.targets()[key] ?? null",val)
                                 check_health()
-                                if time.monotonic() >= deadline:
-                                    record["expected"]=val
-                                    record["actual"]=observed["actual"]
-                                    record["differences"]=observed["differences"]
-                                    record["differences_total"]=observed["differences_total"]
-                                    raise RuntimeError(f"State mismatch. Expected {val!r}; actual {observed['actual']!r}")
+                                if isinstance(coord,list) and len(coord)==2 and all(type(v) in (float,int) and math.isfinite(v) for v in coord) and 0<=coord[0]<width and 0<=coord[1]<height:
+                                    break
+                                if time.monotonic()>=deadline:
+                                    raise RuntimeError(f"Missing or invalid target: {val}")
                                 page.wait_for_timeout(50)
-                        except Exception:
-                            check_health()
-                            raise
-                    check_health()
-                    record["passed"]=True
+                            if touch:
+                                page.touchscreen.tap(*coord)
+                            else:
+                                page.mouse.click(*coord)
+                        elif op=="expect":
+                            try:
+                                deadline = time.monotonic() + timeout_ms / 1000
+                                while True:
+                                    observed = page.evaluate(COMPARE_SNAPSHOT,val)
+                                    if observed["ok"]:
+                                        break
+                                    check_health()
+                                    if time.monotonic() >= deadline:
+                                        record["expected"]=val
+                                        record["actual"]=observed["actual"]
+                                        record["differences"]=observed["differences"]
+                                        record["differences_total"]=observed["differences_total"]
+                                        raise RuntimeError(f"State mismatch. Expected {val!r}; actual {observed['actual']!r}")
+                                    page.wait_for_timeout(50)
+                            except Exception:
+                                check_health()
+                                raise
+                        check_health()
+                        record["passed"]=True
+                    finally:
+                        record["duration_ms"]=round((time.monotonic()-step_started)*1000,1)
                 settle()
                 page.screenshot(path=str(output/"final.png"))
                 check_health()
@@ -406,6 +429,7 @@ def main():
     parser.add_argument("--scenario",required=True,type=Path)
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--chromium")
+    parser.add_argument("--timeout-ms", type=int, default=10000, help="Adapter, target and assertion timeout (100–120000 ms, default 10000)")
     parser.add_argument("--settle-ms", type=int, default=500, help="Observe browser errors before transitions/end (100–5000 ms, default 500)")
     parser.add_argument("--viewport", default="960x540", help="Browser viewport in CSS pixels WIDTHxHEIGHT (240–3840 each)")
     parser.add_argument("--touch", action="store_true", help="Activate named targets with emulated Chromium touch input")
@@ -416,7 +440,7 @@ def main():
         dimensions=args.viewport.lower().split("x")
         if len(dimensions)!=2 or not all(v.isascii() and v.isdigit() for v in dimensions):
             raise ValueError("Viewport must be WIDTHxHEIGHT, e.g. 844x390")
-        report=run_scenario(builds,data["steps"],args.output,args.chromium,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch)
+        report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
         return 0 if report["passed"] else 1
     except Exception as exc:
