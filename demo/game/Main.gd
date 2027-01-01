@@ -1,5 +1,6 @@
 extends Control
-const VERSION = preload("res://Version.gd").NUMBER
+const CONFIG = preload("res://Version.gd")
+const VERSION = CONFIG.NUMBER
 const KEY = "release-guard-synthetic-demo-v1"
 var state: Dictionary = {}
 var corrupt := false
@@ -34,7 +35,7 @@ func load_saved() -> void:
         corrupt_raw = str(raw)
         return
     state = parsed
-    if int(state.schema) == 1 and VERSION == 2:
+    if int(state.schema) == 1 and VERSION == 2 and CONFIG.MIGRATE:
         state.schema = 2
         for slot in ["A", "B"]:
             state.profiles[slot]["badge"] = "new"
@@ -117,7 +118,19 @@ func update_view() -> void:
     if corrupt and OS.has_feature("web"):
         data.preserved = str(JavaScriptBridge.get_interface("localStorage").getItem(KEY)) == corrupt_raw
     if VERSION == 2:
-        data.badge = state.profiles[state.slot].get("badge","new")
+        data.badge = state.profiles[state.slot].get("badge")
+    if OS.has_feature("web") and not corrupt:
+        var raw = JavaScriptBridge.get_interface("localStorage").getItem(KEY)
+        if raw != null:
+            var reader := JSON.new()
+            if reader.parse(str(raw)) == OK and reader.data is Dictionary:
+                var saved: Dictionary = reader.data
+                data.saved_schema = saved.get("schema")
+                var profiles: Dictionary = saved.get("profiles", {})
+                for slot in ["A", "B"]:
+                    var profile: Dictionary = profiles.get(slot, {})
+                    data["saved_" + slot.to_lower() + "_badge"] = profile.get("badge")
+                    data["saved_" + slot.to_lower() + "_coins"] = profile.get("coins")
     display.text = "Invalid save — no write" if corrupt else "Profile %s   •   %s coins   •   Version %s" % [data.slot, int(data.coins), VERSION]
     add_button.disabled = corrupt
     switch_button.disabled = corrupt

@@ -51,11 +51,28 @@ jobs:
           python -m pip install -r requirements.txt
           python -m playwright install --with-deps chromium
       - name: Export both synthetic Godot game versions
-        run: python demo/build_demo.py --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+        run: python demo/build_demo.py --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" --include-regression-fixture
       - name: Verify release migration and profile isolation
         run: python release_guard.py --scenario demo/scenario.json --output reports/migration
       - name: Verify corrupt-save preservation after browser restart
         run: python release_guard.py --scenario demo/scenario-corrupt.json --output reports/corruption
+      - name: Prove a deliberately broken migration fails
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          scenario = json.loads(Path("demo/scenario.json").read_text())
+          scenario["builds"]["v2"] = "build/v2-broken"
+          negative = Path("demo/scenario-negative-ci.json")
+          negative.write_text(json.dumps(scenario))
+          result = subprocess.run([sys.executable, "release_guard.py", "--scenario", str(negative), "--output", "reports/negative"], check=False)
+          report = json.loads(Path("reports/negative/report.json").read_text())
+          error = report.get("error", "")
+          if result.returncode != 1 or report["passed"] or "State mismatch" not in error or "saved_schema': 1" not in error:
+              raise SystemExit("Negative-control failure was not the expected persistence regression")
+          print("PASS: known-broken migration rejected because saved schema stayed at 1")
+          PY
       - name: Preserve synthetic QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -68,5 +85,8 @@ jobs:
             reports/corruption/report.json
             reports/corruption/junit.xml
             reports/corruption/*.png
+            reports/negative/report.json
+            reports/negative/junit.xml
+            reports/negative/failure.png
           if-no-files-found: warn
           retention-days: 7

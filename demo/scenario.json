@@ -1,16 +1,130 @@
 {
-  "builds": {"v1":"build/v1","v2":"build/v2"},
+  "builds": {
+    "v1": "build/v1",
+    "v2": "build/v2"
+  },
   "steps": [
-    {"load":"v1"},
-    {"expect":{"slot":"A","coins":0,"version":1,"corrupt":false}},
-    {"click":"add"},{"click":"add"},{"expect":{"slot":"A","coins":2}},
-    {"click":"switch"},{"expect":{"slot":"B","coins":0}},
-    {"click":"add"},{"expect":{"slot":"B","coins":1}},
-    {"click":"switch"},{"expect":{"slot":"A","coins":2}},
-    {"restart":true},{"expect":{"slot":"A","coins":2,"version":1}},
-    {"load":"v2"},{"expect":{"slot":"A","coins":2,"version":2,"badge":"new"}},
-    {"click":"switch"},{"expect":{"slot":"B","coins":1,"version":2,"badge":"new"}},
-    {"restart":true},{"expect":{"slot":"B","coins":1,"version":2}},
-    {"click":"switch"},{"expect":{"slot":"A","coins":2,"version":2}}
+    {
+      "load": "v1"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 0,
+        "version": 1,
+        "corrupt": false
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 0
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "version": 1
+      }
+    },
+    {
+      "load": "v2"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "version": 2,
+        "badge": "new",
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1,
+        "version": 2,
+        "badge": "new",
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1,
+        "version": 2,
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "version": 2,
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1
+      }
+    }
   ]
 }
