@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Generate self-contained, escaped HTML reports with planned/reached counts, step timeline, expected/actual field differences and embedded screenshots, alongside JSON and JUnit.
+- Preserve typed structured differences, including missing/undefined/non-finite values and JSON Pointer paths, from the same observation that failed.
 - Add validated custom viewport sizes, Chromium touchscreen input, input/viewport report metadata and bounds checks.
 - Fix root-viewport letterbox offsets in the reusable Godot adapter using the final viewport transform; a small edge-button fixture verifies three landscape viewport sizes with touch.
 - Provide a reusable QA-only GDScript adapter with read-only snapshots and targets derived from live Controls, a full consumer fixture with moved button positions, and an independently checked production-like export with the test feature absent.

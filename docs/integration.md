@@ -61,7 +61,7 @@ godot-release-guard --scenario qa/scenario.json --output reports/web-release
 godot-release-guard --scenario qa/scenario.json --output reports/web-wide-touch --viewport 844x390 --touch
 ```
 
-The runner returns a failing exit status on an assertion, error, missing adapter or blocked request. Retain reports privately; they can contain synthetic game state and screenshots.
+The runner returns a failing exit status on an assertion, error, missing adapter or blocked request. Open the self-contained `report.html` in the output directory to inspect the outcome and field differences; consult `report.json` or JUnit for tooling. Retain reports privately; they can contain test game state and screenshots.
 
 ## Reproduce the complete consumer fixture
 
