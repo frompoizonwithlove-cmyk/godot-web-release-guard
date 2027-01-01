@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Add a native Godot FileAccess user:// fixture with read-only confirmation of the synthetic IndexedDB record, migration and corruption scenarios, and a deliberately broken native migration control.
 - Verified the official Godot 4.8 Web export workflow on Linux CI with a positive migration and deliberately broken negative-control fixture.
 - Assert persisted schemas, both profiles' saved badge/coin data, and the known synthetic malformed bytes.
 - Require state assertions at transition boundaries and at the end of regression scenarios.

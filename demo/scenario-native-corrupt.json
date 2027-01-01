@@ -1,0 +1,73 @@
+{
+  "builds": {
+    "v1": "build/native-v1",
+    "v2": "build/native-v2"
+  },
+  "steps": [
+    {
+      "load": "v1"
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "coins": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "damage"
+    },
+    {
+      "expect": {
+        "raw_matches_fixture": true,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "preserved": true,
+        "raw_matches_fixture": true,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "coins": 0,
+        "preserved": true,
+        "raw_matches_fixture": true,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "preserved": true,
+        "raw_matches_fixture": true,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    }
+  ]
+}

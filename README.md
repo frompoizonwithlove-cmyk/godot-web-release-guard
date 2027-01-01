@@ -68,6 +68,18 @@ The source-only example excludes Godot engine binaries and Web templates. [Offic
 <p><em>Actual browser run: version 2 loaded two previously earned demo coins.</em></p>
 </div>
 
+### Native Godot file persistence
+
+The same synthetic game also has a native `FileAccess` variant, using a single JSON file under `user://`, rather than the browser's localStorage API:
+
+```bash
+python demo/build_demo.py --include-native-fixtures
+python release_guard.py --scenario demo/scenario-native.json --output reports/native-migration
+python release_guard.py --scenario demo/scenario-native-corrupt.json --output reports/native-corruption
+```
+
+Use a fresh build directory (move a prior `demo/build` outside the project first). The native fixture checks both profiles, the migrated schema and the exact malformed synthetic bytes across fresh browser processes. It calls `FileAccess.flush()` and closes writes; a QA-only read-only IndexedDB probe confirms the actual synthetic file bytes before transitions. The probe targets Godot 4.8's Emscripten IDBFS implementation, not a stable engine API. Application code should not rely on its internal database layout. The successful restart is independent evidence of persistence. A browser's reported persistent filesystem status alone is not proof of durable writes.
+
 ## QA adapter
 
 Expose a small **test-build-only** adapter over actual game controls and state. No production automation bridge is necessary. A minimal shape:
