@@ -1,0 +1,25 @@
+# Template: replace the build step, scenario path and reviewed source pin for your game.
+name: Web release gate
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install reviewed Release Guard source
+        run: python -m pip install "git+https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard.git@REVIEWED_COMMIT_SHA"
+      - name: Install browser
+        run: python -m playwright install --with-deps chromium
+      - name: Build old and candidate QA Web exports
+        run: ./your-existing-qa-export-script.sh
+      - name: Assert migration and restart recovery
+        run: godot-release-guard --scenario qa/scenario.json --output reports/web-release
+      # Keep reports private and restrict access; use synthetic QA data only.

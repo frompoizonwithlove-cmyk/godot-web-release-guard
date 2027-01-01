@@ -1,0 +1,17 @@
+{
+  "builds": {"v1":"build/v1", "v2":"build/v2"},
+  "steps": [
+    {"load":"v1"},
+    {"expect":{"coins":0,"version":1,"adapter_fixture":true}},
+    {"click":"collect"},
+    {"expect":{"coins":1,"version":1}},
+    {"restart":true},
+    {"expect":{"coins":1,"version":1}},
+    {"load":"v2"},
+    {"expect":{"coins":1,"version":2}},
+    {"click":"collect"},
+    {"expect":{"coins":2,"version":2}},
+    {"restart":true},
+    {"expect":{"coins":2,"version":2}}
+  ]
+}

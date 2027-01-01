@@ -29,3 +29,9 @@ Using the matching Godot 4.8 Web runtime plus freshly exported PCKs, the native 
 
 ## Packaging and smoke (local)
 A source-only Python wheel was built and its archive contents checked (one runner module, license and package metadata only). Full smoke validation refuses missing Chromium, skipped tests, or suites without browser tests. Local Linux/Python 3.12 smoke: 20/20 tests passed with no skips; the installed development wheel passed the additional six-step CLI scenario outside the checkout. Tests run from source; the optional installed check invokes the command from a separate temporary working directory with a six-step local browser persistence fixture. The package is a development build, not a PyPI release. The Linux/Windows runner matrix is configured in CI; the official Godot export job remains Linux-only.
+
+## Windows and Linux package verification
+[CI run](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53191331279) independently passed the wheel allowlist, 20 tests (no skips), and the installed six-step browser persistence example on Linux/Python 3.11 and Windows/Python 3.12. An initial Windows test used a short-path alias rather than a canonical path; the expected test path was normalized without weakening traversal checks.
+
+## Consumer adapter (local)
+The independent consumer fixture was built locally using the same cached matching Web runtime and new Godot 4.8 PCKs. Its 12-step scenario passed: two release versions, a real button moved between versions, and browser restarts preserved the synthetic coin counter. The separate production-like export was ready and clickable, persisted a synthetic coin, and exposed none of the three QA-bridge globals. A QA feature gate is verified for this specific fixture, not a general security boundary. Official CI now reruns the consumer export and production-absence check.

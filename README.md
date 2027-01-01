@@ -4,7 +4,7 @@
 
 **Catch browser-only regressions before shipping a Godot game.**
 
-[Quick start](#quick-start) · [Godot demo](#godot-demo) · [QA adapter](#qa-adapter) · [Verification](docs/verification.md) · [Roadmap](ROADMAP.md)
+[Quick start](#quick-start) · [Godot demo](#godot-demo) · [Integrate your game](docs/integration.md) · [Verification](docs/verification.md) · [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -74,6 +74,8 @@ Use a fresh build directory (move a prior `demo/build` outside the project first
 
 ## QA adapter
 
+For an actual Godot project use the [reusable GDScript adapter and step-by-step integration guide](docs/integration.md). The reference consumer game moves a real Control between releases and checks persistence after restarts; a production-like build with no QA export feature must remain playable without publishing the adapter.
+
 Expose a small **test-build-only** adapter over actual game controls and state. No production automation bridge is necessary. A minimal shape:
 
 ```js
@@ -108,7 +110,7 @@ Specify build paths relative to the scenario, and ensure each directory contains
 - New disposable browser profiles; no sign-in, no account integration, no production data, no telemetry.
 - Unanticipated external HTTP(S) requests from the page are blocked by Playwright routing and reported. This is a development check, not a hard network isolation boundary.
 - Reports may contain game-state or console content from *your test build*. Use synthetic data, keep reports private until reviewed, never include credentials or real user saves.
-- Initial validation: Linux Chromium with Godot 4.8. The standard full export helper has passed on a clean Linux CI runner. Physical Android, other browsers and Windows remain unverified; no universal compatibility claim.
+- Initial validation: Linux Chromium with Godot 4.8. The standard full export helper has passed on a clean Linux CI runner. The installable runner passed 20 tests and the independent installed CLI persistence scenario on Windows/Python 3.12 and Linux/Python 3.11. The full Godot export workflow remains Linux-only. Physical Android and other browsers remain unverified; no universal compatibility claim.
 
 ## Contributing
 

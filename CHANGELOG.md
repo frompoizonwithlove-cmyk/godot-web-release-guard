@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Provide a reusable QA-only GDScript adapter with read-only snapshots and targets derived from live Controls, a full consumer fixture with moved button positions, and an independently checked production-like export with the test feature absent.
+- Include integration instructions and a consumer CI template; full consumer export validation runs in official Linux CI.
 - Add an installable development wheel and the `godot-release-guard` command, without publishing to PyPI.
 - Provide a one-command smoke check that refuses skipped or missing browser tests and exercises the installed CLI outside the checkout.
 - Run CI on Linux Python 3.11 and Windows Python 3.12; publish only the built wheel as a CI artifact.
