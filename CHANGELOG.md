@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Add opt-in strict migration and stable expectations, require distinct build identity checks, validate safe integer IDs and duplicate JSON keys; verified three real Godot reopen scenarios before new actions.
+- Separate browser setup errors from game failures (exit code 2), record failure category, phase and build, and sanitize invalid XML diagnostic characters; reject nonprintable target identifiers.
 - Provide a reusable GitHub composite action with isolated Python environment, workspace-relative scenario inputs, job summary and preserved failure reports; independently tested on Windows and Linux.
 - Introduce the Terminal report layout with factual step progression and responsive viewport evidence from a real negative Godot migration.
 - Serve deterministic Godot Web MIME types and bodyless HEAD responses; avoid platform registry-dependent WebAssembly and script failures.

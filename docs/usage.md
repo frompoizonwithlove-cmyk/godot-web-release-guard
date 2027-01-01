@@ -77,7 +77,7 @@ window.__releaseGuard = {
 };
 ```
 
-The example above is structural; implement it from real state and control positions in your own test build. The runner activates coordinates in viewport CSS pixels with mouse or emulated touch and reads state; it does not write game state through the adapter. JSON scenarios contain only four allowed operations: load a declared build, click a named target, expect literal fields, or restart. No arbitrary JavaScript from scenario files. Every scenario must assert observable state before a build change or restart and must end with an assertion. Literal objects compare by keys, arrays remain ordered, and non-finite numbers are rejected.
+The example above is structural; implement it from real state and control positions in your own test build. The runner activates coordinates in viewport CSS pixels with mouse or emulated touch and reads state; it does not write game state through the adapter. JSON scenarios support five declarative operations: load a declared build, click a named target, expect literal fields, expect literal fields to remain stable, or restart. See [strict migration checks](strict-migration.md). No arbitrary JavaScript from scenario files. Every scenario must assert observable state before a build change or restart and must end with an assertion. Literal objects compare by keys, arrays remain ordered, and non-finite numbers are rejected.
 
 ```json
 {
@@ -94,7 +94,7 @@ The example above is structural; implement it from real state and control positi
 }
 ```
 
-Specify build paths relative to the scenario, and ensure each directory contains an `index.html`. The output directory must be new and outside the served builds. Exit code 0 = success, 1 = scenario failure, 2 = invalid input/setup error.
+Specify build paths relative to the scenario, and ensure each directory contains an `index.html`. The output directory must be new and outside the served builds. Exit code 0 = success, 1 = scenario failure, 2 = invalid input/setup error (including a missing Chromium executable). Reports identify the failure phase, build and category if a run was prepared. An unavailable browser path is rejected before creating a report.
 
 Open `reports/web-release/report.html` to see the verdict, planned/reached steps, operation detail and elapsed milliseconds, field-by-field expected/actual differences, browser diagnostics, and embedded screenshot. It works offline without JavaScript or remote assets. The JSON report includes typed differences at JSON Pointer paths (including missing, unexpected, undefined and non-finite values); only asserted top-level snapshot fields are included on mismatches. Output can still contain test state and screenshots, so review before sharing.
 
@@ -104,7 +104,7 @@ Open `reports/web-release/report.html` to see the verdict, planned/reached steps
 - New disposable browser profiles; no sign-in, no account integration, no production data, no telemetry.
 - Unanticipated external HTTP(S) requests from the page are blocked by Playwright routing and reported. This is a development check, not a hard network isolation boundary.
 - Reports may contain game-state or console content from *your test build*. Use synthetic data, keep reports private until reviewed, never include credentials or real user saves.
-- Initial validation: Linux Chromium with Godot 4.8. The standard full export helper has passed on a clean Linux CI runner. The installable runner passed 35 tests and the independent installed CLI persistence scenario on Windows/Python 3.12 and Linux/Python 3.11. The full Godot export workflow remains Linux-only. Physical Android and other browsers remain unverified; no universal compatibility claim.
+- Initial validation: Linux Chromium with Godot 4.8. The standard full export helper has passed on a clean Linux CI runner. The installable runner passed 42 tests and the independent installed CLI persistence scenario on Windows/Python 3.12 and Linux/Python 3.11. The full Godot export workflow remains Linux-only. Physical Android and other browsers remain unverified; no universal compatibility claim.
 
 ## Contributing
 

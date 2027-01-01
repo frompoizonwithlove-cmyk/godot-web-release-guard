@@ -110,7 +110,7 @@ def validate_steps(steps, builds):
                 raise ValueError("Assert the current state before switching builds")
             loaded = True
             needs_assertion = True
-        elif op == "click" and loaded and isinstance(val,str) and 0<len(val)<=100:
+        elif op == "click" and loaded and isinstance(val,str) and 0<len(val)<=100 and val.isprintable():
             needs_assertion = True
         elif op in ("expect", "expect_stable") and loaded:
             fields, _ = expectation(op, val)
@@ -183,6 +183,18 @@ COMPARE_SNAPSHOT = """(want) => {
 }"""
 
 
+def xml_safe(value):
+    """Preserve diagnostics while replacing characters unavailable in XML 1.0."""
+    result = []
+    for c in str(value):
+        n = ord(c)
+        if n in (9,10,13) or 32 <= n <= 0xD7FF or 0xE000 <= n <= 0xFFFD or 0x10000 <= n <= 0x10FFFF:
+            result.append(c)
+        else:
+            result.append(f"\\u{n:04x}")
+    return "".join(result)
+
+
 def write_html_report(report, output):
     """Self-contained, escaped, static HTML; no script or remote assets."""
     esc = lambda value: html.escape(str(value), quote=True)
@@ -234,6 +246,13 @@ def write_html_report(report, output):
         f"State mismatch at step {failed_step}" if detail_rows else
         f"Scenario failed at step {failed_step}" if failed_step is not None else "Scenario did not pass."
     )
+    failure_context = ""
+    if not report["passed"] and report.get("failure_phase"):
+        phase_text = report["failure_phase"].replace("_", " ")
+        first_event = next((entries[0] for entries in (report["console_errors"],report["lifecycle_errors"],report["blocked_requests"]) if entries),None)
+        failure_context = f'<p class="meta">Build: {esc(report.get("failure_build") or "—")} · Phase: {esc(phase_text)} · {esc(report.get("failure_category") or "unknown")}</p>'
+        if first_event:
+            failure_context += f'<p><code>{esc(first_event[:240])}</code></p>'
     vp = report["viewport"]
     builds = "".join(f'<li>{esc(name)}: {len(manifest)} files</li>' for name,manifest in report["manifests"].items())
     markup = f"""<!doctype html>
@@ -265,7 +284,7 @@ details{{margin-top:10px}} summary{{color:var(--muted);cursor:pointer;font-size:
 @media(max-width:600px){{body{{padding:20px 13px 32px}}.metrics{{grid-template-columns:repeat(2,minmax(0,1fr))}}.metric:nth-child(2){{border-right:0}}.metric:nth-child(3){{padding-left:0}}section{{padding:13px}} .rail{{gap:1px}}}}
 </style></head>
 <body><header><div><div class="meta">GODOT WEB RELEASE GUARD / CHECK REPORT</div><h1>Release verification.</h1></div><div class="badge {'good' if report['passed'] else 'bad'}">{status}</div></header>
-<div class="outcome {'ok' if report['passed'] else 'failed'}"><div class="eyebrow">Release verdict</div><h2>{esc(outcome)}</h2><p>{success} of {planned} steps passed · {len(steps)} reached</p><details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></div>
+<div class="outcome {'ok' if report['passed'] else 'failed'}"><div class="eyebrow">Release verdict</div><h2>{esc(outcome)}</h2><p>{success} of {planned} steps passed · {len(steps)} reached</p>{failure_context}<details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></div>
 <div class="rail" role="img" aria-label="{success} passed, {len(steps)-success} failed, {not_reached} not reached">{rail}</div>
 <div class="legend"><span class="key pass">{success} passed</span><span class="key fail">{len(steps)-success} failed</span><span class="key">{not_reached} not reached</span></div>
 <div class="metrics"><div class="metric">Passed / planned<strong>{success} / {planned}</strong><small>{len(steps)} reached · {not_reached} not reached</small></div>
@@ -357,6 +376,8 @@ def validate_strict_migration(builds, manifests, steps):
 
 def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500, viewport=(960,540), touch=False, strict_migration=False):
     from playwright.sync_api import sync_playwright
+    if chromium_path is not None and not Path(chromium_path).is_file():
+        raise ValueError("Chromium executable not found; install Chromium or select a valid path")
     if not isinstance(viewport,(tuple,list)) or len(viewport)!=2 or not all(type(v) is int and 240<=v<=3840 for v in viewport):
         raise ValueError("Viewport width and height must be integers between 240 and 3840")
     if type(touch) is not bool:
@@ -374,8 +395,30 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"timeout_ms":timeout_ms,"strict_migration":strict_migration,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
+    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"failure_category":None,"failure_phase":None,"failure_build":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"timeout_ms":timeout_ms,"strict_migration":strict_migration,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
     started = time.monotonic()
+    phase = "setup"
+    active_build = None
+
+    def mark_failure(exc):
+        report["passed"] = False
+        if report["error"] is not None:
+            return
+        report["error"] = str(exc)
+        report["failure_phase"] = phase
+        report["failure_build"] = active_build
+        if any(report[k] for k in ("console_errors","blocked_requests","lifecycle_errors")):
+            category = "runtime"
+        elif phase in ("setup","launch"):
+            category = "setup"
+        elif phase == "assertion":
+            category = "assertion"
+        elif phase == "target":
+            category = "target"
+        else:
+            category = "runtime"
+        report["failure_category"] = category
+
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -396,25 +439,33 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                 check_health()
                 # Playwright dispatches context events while the browser is running.
                 # This is bounded observation, not a guarantee of future silence.
-                page.wait_for_timeout(settle_ms)
+                try:
+                    page.wait_for_timeout(settle_ms)
+                except Exception:
+                    check_health()
+                    raise
                 check_health()
 
             def close_current():
                 nonlocal context
                 if context is None:
                     return
-                lifecycle["closing"] = True
+                if lifecycle is not None:
+                    lifecycle["closing"] = True
                 closing = context
                 context = None
                 closing.close()
 
             try:
                 def start(build):
-                    nonlocal context,page,lifecycle
+                    nonlocal context,page,lifecycle,phase,active_build
                     if context is not None:
+                        phase="transition_observation"
                         settle()
                         close_current()
                         check_health()
+                    active_build=build
+                    phase="launch"
                     server.root = Path(builds[build]).resolve()
                     context = pw.chromium.launch_persistent_context(profile,executable_path=chromium_path,headless=True,viewport={"width":width,"height":height},has_touch=touch,service_workers="block")
                     def route_request(route):
@@ -446,7 +497,9 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                     state["primary"] = page
                     for p in context.pages:
                         track_page(p)
+                    phase="navigation"
                     page.goto(origin+"/",wait_until="domcontentloaded",timeout=max(30000,timeout_ms))
+                    phase="adapter_ready"
                     try:
                         page.wait_for_function("() => typeof window.__releaseGuard?.snapshot === 'function' && typeof window.__releaseGuard?.targets === 'function'",timeout=timeout_ms)
                     except Exception as exc:
@@ -464,6 +517,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                         elif op=="restart":
                             start(current)
                         elif op=="click":
+                            phase="target"
                             deadline=time.monotonic()+timeout_ms/1000
                             while True:
                                 coord=page.evaluate("(key) => window.__releaseGuard.targets()[key] ?? null",val)
@@ -478,6 +532,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                             else:
                                 page.mouse.click(*coord)
                         elif op in ("expect", "expect_stable"):
+                            phase="assertion"
                             fields, stable_ms = expectation(op, val)
                             try:
                                 deadline = time.monotonic() + (timeout_ms + stable_ms) / 1000
@@ -511,24 +566,29 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                         record["passed"]=True
                     finally:
                         record["duration_ms"]=round((time.monotonic()-step_started)*1000,1)
+                phase="final_observation"
                 settle()
                 page.screenshot(path=str(output/"final.png"))
                 check_health()
+                phase="close"
                 close_current()
                 check_health()
                 report["passed"]=True
             except Exception as exc:
-                report["error"]=str(exc)
+                mark_failure(exc)
                 if page and not page.is_closed():
                     try:
                         page.screenshot(path=str(output/"failure.png"),timeout=2000)
                     except Exception:
                         pass
             finally:
-                close_current()
+                try:
+                    close_current()
+                except Exception as exc:
+                    phase="close"
+                    mark_failure(exc)
     except Exception as exc:
-        report["passed"]=False
-        report["error"]=str(exc)
+        mark_failure(exc)
     finally:
         server.shutdown()
         server.server_close()
@@ -537,7 +597,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     suite=ET.Element("testsuite",name="release-guard",tests="1",failures=str(int(not report["passed"])),time=str(report["duration_seconds"]))
     case=ET.SubElement(suite,"testcase",name="release scenario")
     if not report["passed"]:
-        ET.SubElement(case,"failure",message=report["error"] or "Failed").text=report["error"]
+        ET.SubElement(case,"failure",message=xml_safe(report["error"] or "Failed")).text=xml_safe(report["error"] or "Failed")
     ET.ElementTree(suite).write(output/"junit.xml",encoding="utf-8",xml_declaration=True)
     write_html_report(report,output)
     return report
@@ -562,7 +622,7 @@ def main():
             raise ValueError("Viewport must be WIDTHxHEIGHT, e.g. 844x390")
         report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch,strict_migration=args.strict_migration)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
-        return 0 if report["passed"] else 1
+        return 0 if report["passed"] else (2 if report.get("failure_category")=="setup" else 1)
     except Exception as exc:
         print(f"ERROR: {exc}")
         return 2
