@@ -23,3 +23,5 @@ steps = [{"load":"v1"},{"expect":{"coins":0,"version":1}},{"click":"collect"},
          {"restart":True},{"expect_stable":{"fields":{"coins":1,"version":2},"ms":500}}]
 for name, target in (("pass","v2"),("fail","v2-broken")):
     (root / f"{name}.json").write_text(json.dumps({"builds":{"v1":"v1","v2":target},"steps":steps}), encoding="utf-8")
+
+(root / "suite.json").write_text(json.dumps({"cases":[{"id":"known-broken","scenario":"fail.json","strict_migration":True},{"id":"healthy-update","scenario":"pass.json","strict_migration":True}]}),encoding="utf-8")
