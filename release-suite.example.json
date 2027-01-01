@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "id": "local-storage",
+      "scenario": "demo/scenario-reopen.json",
+      "strict_migration": true
+    },
+    {
+      "id": "native-file",
+      "scenario": "demo/scenario-native-reopen.json",
+      "strict_migration": true
+    },
+    {
+      "id": "consumer",
+      "scenario": "examples/consumer/scenario-reopen.json",
+      "strict_migration": true
+    }
+  ]
+}

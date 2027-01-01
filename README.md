@@ -17,6 +17,7 @@ It is designed for the last mile of a web release: when both versions may work o
 | Check | What you get |
 |---|---|
 | Save migration | Run two declared builds at the same origin with the same disposable browser profile. |
+| Release matrix | Run multiple independent scenarios with fresh profiles; see a single release verdict and case evidence. |
 | Restart recovery | Close and reopen Chromium, then assert the saved state. |
 | Profile isolation | Compare explicitly declared game-state fields after real control interactions. |
 | Runtime regressions | Detect uncaught exceptions, browser errors and unexpected HTTP requests. |
@@ -53,6 +54,17 @@ godot-release-guard --scenario demo/scenario-native.json --output reports/native
 
 Open `reports/native/report.html`. Use a new output directory for each run. The native fixture checks actual synthetic `user://` saves persisted through IndexedDB and a fresh browser process.
 
+## Run a release matrix
+
+After exporting the demo and consumer example, run all three real fixture scenarios in a single command:
+
+```bash
+python examples/consumer/build.py
+godot-release-guard --suite release-suite.example.json --output reports/matrix
+```
+
+Each named case gets a fresh disposable browser profile. A failed case does not prevent subsequent cases from running. The summary links the HTML evidence from each case. See [matrix usage](docs/usage.md#release-matrix). Cross-platform Android validation is still planned.
+
 ## Integrate your game
 
 Add a small QA-only GDScript adapter over actual controls and read-only state, then describe a scenario in JSON. No production automation bridge is necessary.
@@ -78,9 +90,9 @@ The runner accepts only declared local builds, named control clicks, literal and
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322682): 46 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
-- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322702): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
-- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322637): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53208786368): 49 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53208786374): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53208786345): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 
 [Detailed verification and boundaries](docs/verification.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)

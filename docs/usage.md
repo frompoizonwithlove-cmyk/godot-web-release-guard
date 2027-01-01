@@ -39,6 +39,26 @@ godot-release-guard --doctor --output reports/doctor
 
 Doctor checks Chromium launch, a local synthetic page, a real control click and persistence after restarting the browser in an isolated profile. No game files or existing saves are read. It exits 0 on success and 2 for an environment/setup failure. The optional report directory must be new; without it the diagnostic report is temporary. Doctor does not validate game behavior or migrations.
 
+## Release matrix
+
+Use `--suite` instead of `--scenario` when several fresh-install or migration routes must pass before release. A suite manifest is a JSON object with 1–32 named cases, each pointing to a scenario file relative to the manifest. Example:
+
+```json
+{
+  "cases": [
+    {"id":"fresh-v3", "scenario":"fresh.json"},
+    {"id":"v1-to-v3", "scenario":"old.json", "strict_migration":true},
+    {"id":"v2-to-v3", "scenario":"recent.json", "strict_migration":true}
+  ]
+}
+```
+
+```bash
+godot-release-guard --suite suite.json --output reports/matrix
+```
+
+Case IDs are case-insensitively unique ASCII names of at most 64 characters. Scenario and build paths must resolve inside the suite manifest's directory; the new output folder must be outside every served build. Each case runs sequentially in a fresh temporary browser profile; only declared scenarios preserve state across versions within a single case. `strict_migration` is per-case, allowing an ordinary single-build fresh-install case alongside strict multi-build cases. The matrix continues after case failures and preserves reports for reached cases. The root contains `report.html`, `report.json` and `junit.xml`; the HTML links each available case report. Exit 0 means every case passed, 1 means at least one game test failed, and 2 means configuration/environment error (including a case setup failure). A suite checks only explicit scenarios, not every possible older save or arbitrary unknown bugs.
+
 ## Godot demo
 
 The example uses deliberately synthetic profiles and a tiny coin counter. It has two save schemas and a QA-only corruption button. The demo is not a game product and uses no personal data.

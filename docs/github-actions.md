@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       # Export your QA-only builds before this step.
-      - uses: frompoizonwithlove-cmyk/godot-web-release-guard@41f3e53655c273a9c13d161c5184253c4bd48959
+      - uses: frompoizonwithlove-cmyk/godot-web-release-guard@54fb77609d203b914a02c3ea72302a4d28968a92
         id: guard
         with:
           scenario: tests/web/scenario.json
@@ -35,6 +35,6 @@ The action creates a temporary Python environment, installs its source package a
 
 Linux installs Chromium system dependencies by default; on a preconfigured Linux runner, set `install-linux-deps: "false"`. Windows installs Chromium without Linux dependencies. Touch is browser emulation, not real Android hardware.
 
-The action now supports `strict-migration: "true"` with reviewed revisions containing that input. Use it with [strict migration scenarios](strict-migration.md) that assert distinct build identities and version after each load/restart. The older pinned example above intentionally does not use this new input until the newer revision is validated.
+The action now supports `strict-migration: "true"` with reviewed revisions containing that input. Use it with [strict migration scenarios](strict-migration.md) that assert distinct build identities and version after each load/restart. The pinned revision above includes this verified input; enable it only for multi-build scenarios with the required version expectations.
 
 The repository includes an action consumer workflow with passing and deliberately broken synthetic migrations that verifies the exact failure and retained report evidence on both operating systems.
