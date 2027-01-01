@@ -19,7 +19,7 @@ This is an independent community project, not affiliated with or endorsed by God
 | Release migration | Serves version A and B at the same origin; keeps the same isolated browser profile |
 | Profile isolation | Drives your QA adapter and compares literal expected states |
 | Restart recovery | Closes and reopens the browser instead of merely refreshing |
-| Runtime regressions | Fails on console errors, missing adapter, blocked external requests, or mismatches |
+| Runtime regressions | Fails on browser-context console errors and uncaught exceptions, observed page/context lifecycle failures, missing adapter, blocked requests, or mismatches |
 | Evidence | Writes JSON, JUnit XML, SHA-256 file manifest, and final/failure screenshot |
 
 ## Quick start
@@ -59,9 +59,9 @@ python release_guard.py --scenario demo/scenario.json --output reports/migration
 python release_guard.py --scenario demo/scenario-corrupt.json --output reports/corruption
 ```
 
-Use a new report directory for each run. Optional `--chromium /path/to/chromium` selects a local browser executable. The same browser profile is used only within a single scenario. Each separate run creates a fresh disposable profile.
+Use a new report directory for each run. Optional `--chromium /path/to/chromium` selects a local browser executable. The same browser profile is used only within a single scenario. Each separate run creates a fresh disposable profile. A bounded observation interval of 500 ms before each restart/release change and before the final verdict catches delayed browser errors; set `--settle-ms 1000` for a longer observation interval (100–5000 ms). It is not proof of indefinite runtime stability. Uncaught exceptions and console errors are monitored across pages in the browser context, including popups. Warnings and benign popup closure are allowed. Unexpected primary page/context closure or a page crash fails the run.
 
-The source-only example excludes Godot engine binaries and Web templates. [Official-export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53186617079) builds the demo with the official Godot 4.8 distributions and tests normal migration, corrupted-save preservation and a deliberately broken migration. See [verification](docs/verification.md) for exact evidence and limits.
+The source-only example excludes Godot engine binaries and Web templates. [Official-export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53188760037) builds the demo with the official Godot 4.8 distributions and tests normal migration and corrupt-save preservation with both localStorage and native FileAccess, alongside two deliberately broken migrations. See [verification](docs/verification.md) for exact evidence and limits.
 
 <div align="center">
 <img src="docs/evidence/migration.png" alt="Real Godot browser demo after opening version 2 with profile A and two saved coins" width="720">

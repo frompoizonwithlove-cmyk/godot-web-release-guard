@@ -20,3 +20,9 @@ No claim of production compatibility, Windows/Android testing, real users, third
 
 ## Native FileAccess fixture (local verification)
 Using the matching Godot 4.8 Web runtime plus freshly exported PCKs, the native variant passed its migration and corrupt-file scenarios. The synthetic save was written only via Godot FileAccess, flushed and closed; a read-only IndexedDB probe compared the exact file bytes before each transition. The intentionally migration-disabled native build failed on the persisted schema 1 with durable=true. This validates the fixture locally; the official-export workflow additionally runs both native scenarios and the negative control. The probe is fixture-specific, not a public Godot durability API. No real data is used.
+
+## Official native-export verification (2027-01-01)
+[Official Linux Godot Web CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53188760037) exported six builds, passed four positive scenarios (localStorage and FileAccess migration/corruption), and rejected both deliberate broken migrations at the intended persisted-schema assertion. The native negative control reached durable=true and schema 1. [13 harness tests](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53188760010) passed.
+
+## Browser lifecycle tests (local)
+18 harness tests passed, including four added regression tests that failed before the lifecycle fix (delayed console error after final assertion, delayed page exception before restart, popup console error, popup page exception). A healthy popup with a warning and normal closure still passes. The runner observes for a bounded interval before transitions and final verdict, not indefinitely. Crash and unexpected close listeners fail closed when observed; a forced renderer crash was not part of this test suite.

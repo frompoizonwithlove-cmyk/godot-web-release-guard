@@ -79,7 +79,7 @@ jobs:
               report = json.loads((output / "report.json").read_text())
               error = report.get("error", "")
               actual = error.partition("; actual ")[2]
-              if result.returncode != 1 or report["passed"] or "State mismatch" not in error or "saved_schema': 1" not in actual or report["console_errors"] or report["blocked_requests"] or report["steps"][-1] != {"n": 15, "operation": "expect", "passed": False}:
+              if result.returncode != 1 or report["passed"] or "State mismatch" not in error or "saved_schema': 1" not in actual or report["console_errors"] or report["lifecycle_errors"] or report["blocked_requests"] or report["steps"][-1] != {"n": 15, "operation": "expect", "passed": False}:
                   raise SystemExit("Negative-control failure was not the expected persistence regression")
               if target.startswith("native") and ("'durable': True" not in actual or "'storage': 'user://'" not in actual):
                   raise SystemExit("Native negative control did not reach durable FileAccess state")

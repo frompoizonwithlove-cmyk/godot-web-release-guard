@@ -106,15 +106,17 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
+def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500):
     from playwright.sync_api import sync_playwright
+    if type(settle_ms) is not int or not 100 <= settle_ms <= 5000:
+        raise ValueError("settle_ms must be between 100 and 5000")
     manifests = {key:manifest(path) for key,path in builds.items()}
     validate_steps(steps, set(builds))
     output = Path(output).resolve()
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"manifests":manifests}
+    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"manifests":manifests}
     started = time.monotonic()
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -122,11 +124,39 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
     try:
         with tempfile.TemporaryDirectory(prefix="release-guard-") as profile, sync_playwright() as pw:
             context = page = None
+            lifecycle = None
+
+            def check_health():
+                if report["blocked_requests"]:
+                    raise RuntimeError("External request blocked")
+                if report["console_errors"]:
+                    raise RuntimeError("Browser console or runtime error")
+                if report["lifecycle_errors"]:
+                    raise RuntimeError("Unexpected browser/page lifecycle event")
+
+            def settle():
+                check_health()
+                # Playwright dispatches context events while the browser is running.
+                # This is bounded observation, not a guarantee of future silence.
+                page.wait_for_timeout(settle_ms)
+                check_health()
+
+            def close_current():
+                nonlocal context
+                if context is None:
+                    return
+                lifecycle["closing"] = True
+                closing = context
+                context = None
+                closing.close()
+
             try:
                 def start(build):
-                    nonlocal context,page
+                    nonlocal context,page,lifecycle
                     if context is not None:
-                        context.close()
+                        settle()
+                        close_current()
+                        check_health()
                     server.root = Path(builds[build]).resolve()
                     context = pw.chromium.launch_persistent_context(profile,executable_path=chromium_path,headless=True,viewport={"width":960,"height":540},service_workers="block")
                     def route_request(route):
@@ -139,9 +169,25 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
                             report["blocked_requests"].append(u.scheme+"://"+u.netloc+u.path)
                             route.abort()
                     context.route("**/*",route_request)
+                    # Attach context-wide listeners before the first navigation,
+                    # including early messages from newly opened popup pages.
+                    state = {"closing":False, "primary":None}
+                    lifecycle = state
+                    context.on("console", lambda msg: report["console_errors"].append(msg.text) if msg.type=="error" else None)
+                    context.on("weberror", lambda event: report["console_errors"].append(str(event.error)))
+                    context.on("close", lambda *_: report["lifecycle_errors"].append("Browser context closed unexpectedly") if not state["closing"] else None)
+                    tracked = set()
+                    def track_page(p):
+                        if p in tracked:
+                            return
+                        tracked.add(p)
+                        p.on("crash", lambda *_: report["lifecycle_errors"].append("Browser page crashed"))
+                        p.on("close", lambda *_: report["lifecycle_errors"].append("Primary page closed unexpectedly") if p is state["primary"] and not state["closing"] else None)
+                    context.on("page", track_page)
                     page = context.pages[0] if context.pages else context.new_page()
-                    page.on("pageerror", lambda exc: report["console_errors"].append(str(exc)))
-                    page.on("console", lambda msg: report["console_errors"].append(msg.text) if msg.type=="error" else None)
+                    state["primary"] = page
+                    for p in context.pages:
+                        track_page(p)
                     page.goto(origin+"/",wait_until="domcontentloaded",timeout=timeout_ms)
                     try:
                         page.wait_for_function("() => typeof window.__releaseGuard?.snapshot === 'function' && typeof window.__releaseGuard?.targets === 'function'",timeout=timeout_ms)
@@ -177,20 +223,21 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
                             }"""
                             deadline = time.monotonic() + timeout_ms / 1000
                             while not page.evaluate(predicate, val):
+                                check_health()
                                 if time.monotonic() >= deadline:
                                     raise TimeoutError("Expected state not reached")
                                 page.wait_for_timeout(50)
                         except Exception as exc:
+                            check_health()
                             actual=page.evaluate("() => window.__releaseGuard.snapshot()")
                             raise RuntimeError(f"State mismatch. Expected {val!r}; actual {actual!r}") from exc
-                    if report["blocked_requests"]:
-                        raise RuntimeError("External request blocked")
-                    if report["console_errors"]:
-                        raise RuntimeError("Browser console or runtime error")
+                    check_health()
                     record["passed"]=True
+                settle()
                 page.screenshot(path=str(output/"final.png"))
-                if report["blocked_requests"] or report["console_errors"]:
-                    raise RuntimeError("Browser errors after final action")
+                check_health()
+                close_current()
+                check_health()
                 report["passed"]=True
             except Exception as exc:
                 report["error"]=str(exc)
@@ -200,8 +247,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
                     except Exception:
                         pass
             finally:
-                if context:
-                    context.close()
+                close_current()
     except Exception as exc:
         report["passed"]=False
         report["error"]=str(exc)
@@ -223,11 +269,12 @@ def main():
     parser.add_argument("--scenario",required=True,type=Path)
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--chromium")
+    parser.add_argument("--settle-ms", type=int, default=500, help="Observe browser errors before transitions/end (100–5000 ms, default 500)")
     args=parser.parse_args()
     try:
         data=json.loads(args.scenario.read_text(encoding="utf-8"))
         builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
-        report=run_scenario(builds,data["steps"],args.output,args.chromium)
+        report=run_scenario(builds,data["steps"],args.output,args.chromium,settle_ms=args.settle_ms)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
         return 0 if report["passed"] else 1
     except Exception as exc:

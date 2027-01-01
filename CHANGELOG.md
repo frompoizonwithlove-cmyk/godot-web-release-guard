@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Observe context-wide console errors and uncaught exceptions, including popup pages; fail on observed crashes or unexpected primary closure.
+- Observe delayed errors for a bounded interval before build transitions/restarts and the final verdict; configurable `--settle-ms`.
 - Add a native Godot FileAccess user:// fixture with read-only confirmation of the synthetic IndexedDB record, migration and corruption scenarios, and a deliberately broken native migration control.
 - Verified the official Godot 4.8 Web export workflow on Linux CI with a positive migration and deliberately broken negative-control fixture.
 - Assert persisted schemas, both profiles' saved badge/coin data, and the known synthetic malformed bytes.
