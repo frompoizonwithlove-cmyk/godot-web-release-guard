@@ -1,10 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title description">
   <title id="title">Godot Web Release Guard</title>
-  <desc id="desc">Test the release, not just the scene</desc>
-  <defs><linearGradient id="bg"><stop stop-color="#0d1728"/><stop offset="1" stop-color="#152a41"/></linearGradient><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#28425a" stroke-width="1" opacity=".32"/></pattern></defs>
-  <rect width="1200" height="300" rx="26" fill="url(#bg)"/><rect width="1200" height="300" rx="26" fill="url(#grid)"/>
-  <rect x="52" y="46" width="168" height="168" rx="28" fill="#192d43" stroke="#5bd9b2" stroke-width="2"/>
-  <path d="M136 73 188 92v45c0 31-22 53-52 69-30-16-52-38-52-69V92z" fill="#102235" stroke="#78e0bc" stroke-width="6" stroke-linejoin="round"/>
-  <path d="m109 134 19 19 38-42" fill="none" stroke="#78e0bc" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <g font-family="system-ui,Arial,sans-serif"><text x="256" y="102" fill="#71e0bc" font-size="21" font-weight="700" letter-spacing="3">GODOT WEB QA</text><text x="252" y="167" fill="#f3f8ff" font-size="64" font-weight="700">Release Guard</text><text x="256" y="211" fill="#a8bdd1" font-size="27">Test the release, not just the scene.</text><text x="56" y="263" fill="#9eb3c9" font-size="18" letter-spacing="2">LOCAL FIRST</text><text x="256" y="263" fill="#9eb3c9" font-size="18" letter-spacing="2">MIGRATION</text><text x="437" y="263" fill="#9eb3c9" font-size="18" letter-spacing="2">BROWSER RESTART</text><text x="724" y="263" fill="#9eb3c9" font-size="18" letter-spacing="2">REPRODUCIBLE EVIDENCE</text></g>
+  <desc id="description">Test saved progress across real browser releases. Example diagnostic: expected saved schema 2, actual 1.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#0b1120"/>
+      <stop offset="1" stop-color="#131f2d"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#304050" stroke-opacity=".19"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="1438" height="418" rx="22" fill="url(#background)" stroke="#304050"/>
+  <rect x="1" y="1" width="1438" height="418" rx="22" fill="url(#grid)"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <g transform="translate(52 46)">
+      <rect width="56" height="56" rx="12" fill="#192b3a" stroke="#65d6b3" stroke-width="1.5"/>
+      <path d="M19 14H12v28h7M37 14h7v28h-7" fill="none" stroke="#65d6b3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m19 28 6 6 13-14" fill="none" stroke="#e8fff7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="129" y="81" font-size="21" font-weight="650" fill="#7fe0bf" letter-spacing="2">GODOT WEB QA</text>
+    <text x="49" y="192" font-size="78" font-weight="750" letter-spacing="-3" fill="#f3f6fb">Release Guard</text>
+    <text x="54" y="244" font-size="28" fill="#b9c9d9">Catch save regressions before release.</text>
+    <g transform="translate(54 304)">
+      <rect width="158" height="42" rx="8" fill="#17283a" stroke="#314459"/>
+      <text x="79" y="27" text-anchor="middle" fill="#c6d6e5" font-size="19" font-weight="500">Local-first</text>
+      <rect x="173" width="183" height="42" rx="8" fill="#17283a" stroke="#314459"/>
+      <text x="264.5" y="27" text-anchor="middle" fill="#c6d6e5" font-size="19" font-weight="500">Real browser</text>
+      <rect x="371" width="207" height="42" rx="8" fill="#17283a" stroke="#314459"/>
+      <text x="474.5" y="27" text-anchor="middle" fill="#c6d6e5" font-size="19" font-weight="500">Offline evidence</text>
+    </g>
+    <g transform="translate(749 51)">
+      <rect width="637" height="318" rx="17" fill="#0c1625" stroke="#405569" stroke-width="1.5"/>
+      <path d="M0 56H637" stroke="#314154"/>
+      <circle cx="23" cy="27" r="5" fill="#fc888b"/><circle cx="40" cy="27" r="5" fill="#f0c66a"/><circle cx="57" cy="27" r="5" fill="#74d9b4"/>
+      <text x="85" y="34" fill="#8fa9c1" font-size="18" letter-spacing="1">EXAMPLE / RELEASE GATE</text>
+      <g transform="translate(24 76)">
+        <rect width="176" height="58" rx="10" fill="#182c3f" stroke="#47657b"/>
+        <text x="16" y="23" fill="#9eb4c9" font-size="15">OLD EXPORT</text>
+        <text x="16" y="46" fill="#edf5ff" font-size="22" font-weight="650">v1</text>
+        <path d="M200 29h100m-11-8 9 8-9 8" stroke="#7fe0bf" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <text x="250" y="16" text-anchor="middle" font-size="13" fill="#9eb4c9">restart</text>
+        <rect x="325" width="263" height="58" rx="10" fill="#182c3f" stroke="#47657b"/>
+        <text x="342" y="23" fill="#9eb4c9" font-size="15">CANDIDATE EXPORT</text>
+        <text x="342" y="46" fill="#edf5ff" font-size="22" font-weight="650">v2</text>
+      </g>
+      <g transform="translate(24 155)">
+        <rect width="588" height="137" rx="12" fill="#171e2e" stroke="#465061"/>
+        <rect x="15" y="14" width="70" height="30" rx="6" fill="#532f3b"/>
+        <text x="50" y="35" text-anchor="middle" fill="#feb2b5" font-size="17" font-weight="700">FAIL</text>
+        <text x="99" y="35" fill="#e1e9f4" font-size="20" font-weight="650">Migration mismatch</text>
+        <text x="18" y="73" font-family="ui-monospace, Consolas, monospace" fill="#c6d6e5" font-size="19">/saved_schema</text>
+        <text x="18" y="111" fill="#9eb4c9" font-size="18">Expected</text>
+        <text x="122" y="111" fill="#80dfbd" font-size="23" font-weight="650">2</text>
+        <text x="231" y="111" fill="#9eb4c9" font-size="18">Actual</text>
+        <text x="304" y="111" fill="#feb2b5" font-size="23" font-weight="650">1</text>
+      </g>
+    </g>
+  </g>
 </svg>

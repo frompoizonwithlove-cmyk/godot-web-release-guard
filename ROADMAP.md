@@ -1,18 +1,25 @@
 # Roadmap
 
-## 0.1 — initial release
-- Declarative local release scenarios and read-only QA adapter.
-- Synthetic Godot demo, two save versions, profile isolation, restart and malformed-save handling.
-- JSON/JUnit, local screenshots and build manifests.
-- Reproducible tests and documented limits.
+The project focuses on preventing web-release regressions that can silently affect returning players.
 
-## Next, guided by real usage
-- Official Godot full export verified in clean Linux CI; extend the full-export job to Windows (runner and wheel matrix verified).
-- Native Godot `user://` (IndexedDB) migration fixture verified in clean Linux CI, with known-broken negative controls; widen to cross-browser support.
-- Expand bounded browser-life-cycle observation to more event cases and browsers as needed.
-- Consumer adapter/example introduced; gather independent feedback, improve supported layouts and verify the full export on additional platforms.
-- Extend the self-contained HTML and structured failed-step reports with richer reproducibility metadata and usability feedback.
-- Extend the tested viewport/touch contract beyond root-window Controls, and test actual physical devices when possible.
-- Ask maintainers of real test projects for feedback; acceptance depends on real outcomes, not vanity metrics.
+## Available now
+
+- Declarative local release scenarios; read-only QA adapter; real browser restarts.
+- Native Godot `user://` and localStorage persistence fixtures with known-broken negative controls.
+- Self-contained HTML diagnostics, structured JSON, JUnit, screenshots and build manifests.
+- Source-installable CLI; Windows and Linux runner verification, Linux official Godot export verification.
+- Consumer example with mouse and emulated touch; QA adapter absent in production-like export.
+
+## Next milestones
+
+| Priority | Feature | Acceptance condition |
+|---|---|---|
+| P0 | Reusable CI action | Clean consumer checkout runs a pass and known failure; failure keeps its inspectable report. |
+| P0 | Migration matrix | Separate fresh browser profiles for multiple earlier save versions; protect unrelated profiles and catch a deliberately broken migration. |
+| P1 | Native Windows export verification | Reproduce the full official Godot build and persistence matrix on Windows CI. |
+| P1 | Opt-in PWA release check | Test online installation, offline restart, update and another offline restart; detect stale or missing assets without erasing saves. |
+| P2 | Broader device and browser evidence | Add only documented, reproducible coverage; keep actual devices distinct from emulation. |
+
+These are planned milestones, not implemented capabilities. Priorities may change based on reproducible community feedback.
 
 Not planned: production telemetry, shared browser credentials, external scanning, comprehensive game automation, paid features, or modifying source game data through the runner.
