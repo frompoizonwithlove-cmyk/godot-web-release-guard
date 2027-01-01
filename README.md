@@ -37,8 +37,10 @@ Python 3.11+ and Chromium; install from a checkout (not PyPI).
 ```bash
 python -m pip install .
 python -m playwright install chromium
-python tools/smoke.py --check-installed
+godot-release-guard --doctor
 ```
+
+Doctor runs a tiny isolated synthetic page, clicks a control and verifies its state after a real browser restart. It needs no game builds; use `--output reports/doctor` to retain the report. Exit 2 indicates an environment/setup problem. For development, run `python tools/smoke.py --check-installed` for the full suite.
 
 For missing Linux browser dependencies, use `python -m playwright install --with-deps chromium`.
 
@@ -76,9 +78,9 @@ The runner accepts only declared local builds, named control clicks, literal and
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53202227018): 42 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
-- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53202227025): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
-- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53200838798): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322682): 46 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322702): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53203322637): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 
 [Detailed verification and boundaries](docs/verification.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)

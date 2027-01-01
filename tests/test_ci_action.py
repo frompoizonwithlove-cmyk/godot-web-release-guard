@@ -37,6 +37,12 @@ class CIActionTests(unittest.TestCase):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 prepare(dict(self.env, RG_OUTPUT=output))
 
+    def test_strict_migration_option_in_action(self):
+        _, _, cli, _ = prepare(dict(self.env, RG_STRICT="true"))
+        self.assertIn("--strict-migration", cli)
+        with self.assertRaises(ValueError):
+            prepare(dict(self.env, RG_STRICT="maybe"))
+
     def test_invalid_boolean_rejected(self):
         with self.assertRaises(ValueError):
             prepare(dict(self.env, RG_TOUCH="maybe"))
