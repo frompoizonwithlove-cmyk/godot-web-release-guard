@@ -16,7 +16,7 @@ class CoreTests(unittest.TestCase):
 
     def test_hash_and_outside_path(self):
         self.assertEqual(manifest(self.build), {"index.html": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"})
-        self.assertEqual(resolve_file(self.build, "/"), self.build / "index.html")
+        self.assertEqual(resolve_file(self.build, "/"), (self.build / "index.html").resolve())
         for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/%5c..%5csecret.txt", "/nope", "/%00"):
             with self.subTest(path=path):
                 self.assertIsNone(resolve_file(self.build, path))

@@ -15,3 +15,6 @@ demo/godot-cache/
 demo/results-*/
 reports/
 dist-clean/
+dist/
+build/
+*.egg-info/

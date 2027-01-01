@@ -6,15 +6,40 @@ permissions:
   contents: read
 jobs:
   runner:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.12"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt
-      - run: python -m playwright install --with-deps chromium
-      - name: Run unit and browser harness tests
-        run: |
-          export RELEASE_GUARD_BROWSER="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-          python -m unittest discover -s tests -v
+          python-version: ${{ matrix.python }}
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Verify wheel contents
+        run: python -c "from pathlib import Path; import zipfile; z=zipfile.ZipFile(next(Path('dist').glob('*.whl'))); names=z.namelist(); meta=next(n.rsplit('/',1)[0] for n in names if n.endswith('.dist-info/METADATA')); expected={'release_guard.py',*(meta+'/'+s for s in ['METADATA','WHEEL','entry_points.txt','top_level.txt','RECORD','licenses/LICENSE'])}; assert z.testzip() is None and len(names)==7 and set(names)==expected, names; print('Wheel allowlist PASS')"
+      - name: Install checked-out wheel
+        run: python -c "from pathlib import Path; import subprocess,sys; subprocess.check_call([sys.executable,'-m','pip','install',str(next(Path('dist').glob('*.whl')))])"
+      - name: Install Chromium and Linux dependencies
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium on Windows
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+      - name: Run all tests and exercise installed CLI outside checkout
+        run: python tools/smoke.py --check-installed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-py${{ matrix.python }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7

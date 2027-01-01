@@ -24,27 +24,19 @@ This is an independent community project, not affiliated with or endorsed by God
 
 ## Quick start
 
-Requirements: Python 3.11+ and Chromium. Install the tested Playwright dependency, then run the included harness tests:
+Requirements: Python 3.11+ and Chromium. From a clone of this repository:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install .
 python -m playwright install chromium
-python -m unittest discover -s tests -v
+python tools/smoke.py --check-installed
 ```
 
-By default browser smoke tests are skipped unless you point them at a Chromium binary:
+On Linux, if browser system dependencies are missing, use `python -m playwright install --with-deps chromium`. Install inside a virtual environment if your machine manages Python globally. The smoke command automatically finds the installed Chromium, runs the complete test suite, rejects any skipped tests, then invokes the installed CLI in a temporary directory with a six-step browser persistence scenario. Use `--chromium /path/to/chromium` to test a specific browser executable.
 
-```bash
-export RELEASE_GUARD_BROWSER="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-python -m unittest discover -s tests -v
-```
+The installable CLI is `godot-release-guard`. This is a source install from the repository, not a package published to PyPI. The original `python release_guard.py` command still works.
 
-On PowerShell:
-
-```powershell
-$env:RELEASE_GUARD_BROWSER = python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()"
-python -m unittest discover -s tests -v
-```
+For fast core-only development checks, `python -m unittest discover -s tests -v` may skip browser tests unless `RELEASE_GUARD_BROWSER` is set. Such a run is not a full release smoke result. Use `python tools/smoke.py` for full source validation.
 
 ## Godot demo
 
@@ -55,8 +47,8 @@ The example uses deliberately synthetic profiles and a tiny coin counter. It has
 3. Run a regression scenario:
 
 ```bash
-python release_guard.py --scenario demo/scenario.json --output reports/migration
-python release_guard.py --scenario demo/scenario-corrupt.json --output reports/corruption
+godot-release-guard --scenario demo/scenario.json --output reports/migration
+godot-release-guard --scenario demo/scenario-corrupt.json --output reports/corruption
 ```
 
 Use a new report directory for each run. Optional `--chromium /path/to/chromium` selects a local browser executable. The same browser profile is used only within a single scenario. Each separate run creates a fresh disposable profile. A bounded observation interval of 500 ms before each restart/release change and before the final verdict catches delayed browser errors; set `--settle-ms 1000` for a longer observation interval (100–5000 ms). It is not proof of indefinite runtime stability. Uncaught exceptions and console errors are monitored across pages in the browser context, including popups. Warnings and benign popup closure are allowed. Unexpected primary page/context closure or a page crash fails the run.
@@ -74,8 +66,8 @@ The same synthetic game also has a native `FileAccess` variant, using a single J
 
 ```bash
 python demo/build_demo.py --include-native-fixtures
-python release_guard.py --scenario demo/scenario-native.json --output reports/native-migration
-python release_guard.py --scenario demo/scenario-native-corrupt.json --output reports/native-corruption
+godot-release-guard --scenario demo/scenario-native.json --output reports/native-migration
+godot-release-guard --scenario demo/scenario-native-corrupt.json --output reports/native-corruption
 ```
 
 Use a fresh build directory (move a prior `demo/build` outside the project first). The native fixture checks both profiles, the migrated schema and the exact malformed synthetic bytes across fresh browser processes. It calls `FileAccess.flush()` and closes writes; a QA-only read-only IndexedDB probe confirms the actual synthetic file bytes before transitions. The probe targets Godot 4.8's Emscripten IDBFS implementation, not a stable engine API. Application code should not rely on its internal database layout. The successful restart is independent evidence of persistence. A browser's reported persistent filesystem status alone is not proof of durable writes.
@@ -123,3 +115,4 @@ Specify build paths relative to the scenario, and ensure each directory contains
 Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please include a minimal synthetic example when reporting a bug. Issues and contributions are welcome; the project is an early independent release.
 
 MIT license for original Release Guard source. Godot Engine and Playwright have their own licenses. Godot is a trademark of the Godot Foundation; the project name is descriptive, not official.
+

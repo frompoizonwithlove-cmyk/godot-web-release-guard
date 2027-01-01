@@ -26,3 +26,6 @@ Using the matching Godot 4.8 Web runtime plus freshly exported PCKs, the native 
 
 ## Browser lifecycle tests (local)
 18 harness tests passed, including four added regression tests that failed before the lifecycle fix (delayed console error after final assertion, delayed page exception before restart, popup console error, popup page exception). A healthy popup with a warning and normal closure still passes. The runner observes for a bounded interval before transitions and final verdict, not indefinitely. Crash and unexpected close listeners fail closed when observed; a forced renderer crash was not part of this test suite.
+
+## Packaging and smoke (local)
+A source-only Python wheel was built and its archive contents checked (one runner module, license and package metadata only). Full smoke validation refuses missing Chromium, skipped tests, or suites without browser tests. Local Linux/Python 3.12 smoke: 20/20 tests passed with no skips; the installed development wheel passed the additional six-step CLI scenario outside the checkout. Tests run from source; the optional installed check invokes the command from a separate temporary working directory with a six-step local browser persistence fixture. The package is a development build, not a PyPI release. The Linux/Windows runner matrix is configured in CI; the official Godot export job remains Linux-only.
