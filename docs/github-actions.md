@@ -1,0 +1,38 @@
+# GitHub Actions
+
+Release Guard provides a composite action for local test builds in your checked-out workspace. Use an isolated test project with synthetic saves. The action does not publish games, access production accounts or erase user data.
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Export your QA-only builds before this step.
+      - uses: frompoizonwithlove-cmyk/godot-web-release-guard@<reviewed-commit-sha>
+        id: guard
+        with:
+          scenario: tests/web/scenario.json
+          output: reports/release-guard
+          viewport: 844x390
+          touch: "true"
+          timeout-ms: "30000"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-guard-report
+          path: reports/release-guard
+          if-no-files-found: warn
+```
+
+Replace the example scenario path and pin the action to the reviewed commit SHA you intend to use. The scenario and declared build directories must be inside the checked-out workspace, and the output must not already exist or be within a served build. Relative build paths are interpreted relative to the scenario file.
+
+The action creates a temporary Python environment, installs its source package and Chromium, runs the installed CLI, and propagates its exit code. It writes the report directory as the `report-dir` output and a short verdict to the job summary. The consuming workflow decides whether and where to upload the reports. Review screenshots and test state before distributing them; use only authorized test builds.
+
+Linux installs Chromium system dependencies by default; on a preconfigured Linux runner, set `install-linux-deps: "false"`. Windows installs Chromium without Linux dependencies. Touch is browser emulation, not real Android hardware.
+
+The repository includes an action consumer workflow with passing and deliberately broken synthetic migrations that verifies the exact failure and retained report evidence on both operating systems.

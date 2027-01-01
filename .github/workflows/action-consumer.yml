@@ -1,0 +1,84 @@
+name: Reusable action consumer test
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - tools/ci_action.py
+      - tests/ci_action_fixture.py
+      - tests/test_ci_action.py
+      - release_guard.py
+      - pyproject.toml
+      - .github/workflows/action-consumer.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare independent synthetic consumer fixtures
+        run: python tests/ci_action_fixture.py
+      - name: Passing action run
+        uses: ./
+        id: good
+        with:
+          scenario: action-consumer/pass.json
+          output: action-consumer/reports/pass
+          viewport: 844x390
+          touch: "true"
+          timeout-ms: "2000"
+      - name: Intentionally broken update
+        uses: ./
+        id: bad
+        continue-on-error: true
+        with:
+          scenario: action-consumer/fail.json
+          output: action-consumer/reports/fail
+          timeout-ms: "1500"
+      - name: Verify the action's exact result and failure evidence
+        if: always()
+        shell: python
+        env:
+          GOOD: ${{ steps.good.outcome }}
+          BAD: ${{ steps.bad.outcome }}
+          GOOD_DIR: ${{ steps.good.outputs.report-dir }}
+          BAD_DIR: ${{ steps.bad.outputs.report-dir }}
+        run: |
+          import json, os
+          from pathlib import Path
+          assert os.environ["GOOD"] == "success", os.environ["GOOD"]
+          assert os.environ["BAD"] == "failure", os.environ["BAD"]
+          good = Path(os.environ["GOOD_DIR"])
+          bad = Path(os.environ["BAD_DIR"])
+          assert good.resolve() == Path("action-consumer/reports/pass").resolve()
+          assert bad.resolve() == Path("action-consumer/reports/fail").resolve()
+          passed = json.loads((good / "report.json").read_text())
+          failed = json.loads((bad / "report.json").read_text())
+          assert passed["passed"] and len(passed["steps"]) == 7
+          assert passed["input"] == "touch" and passed["viewport"] == {"width":844,"height":390}
+          assert not failed["passed"] and failed["steps"][-1]["n"] == 7
+          assert any(d["path"] == "/coins" and d["expected"] == 1 and d["actual"] == 0 for d in failed["steps"][-1]["differences"])
+          assert not failed["console_errors"] and not failed["blocked_requests"] and not failed["lifecycle_errors"]
+          for directory in (good,bad):
+              assert (directory / "report.html").is_file()
+              assert (directory / "junit.xml").is_file()
+          print("PASS: real action passed good update, failed broken update and kept both reports")
+      - name: Preserve reports from both outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consumer-reports-${{ matrix.os }}
+          path: action-consumer/reports/
+          if-no-files-found: error
+          retention-days: 7
