@@ -6,6 +6,7 @@ import hashlib
 import json
 import mimetypes
 import math
+import re
 import tempfile
 import threading
 import time
@@ -635,10 +636,92 @@ def run_doctor(output, chromium_path, timeout_ms, settle_ms, viewport, touch):
         return 2
 
 
+def read_suite(path, output):
+    root = path.resolve().parent
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    if not isinstance(data, dict) or set(data) != {"cases"} or not isinstance(data["cases"], list) or not 1 <= len(data["cases"]) <= 32:
+        raise ValueError("Suite must contain 1–32 cases")
+    ids = set()
+    for case in data["cases"]:
+        if not isinstance(case, dict) or not {"id", "scenario"} <= set(case) <= {"id", "scenario", "strict_migration"}:
+            raise ValueError("Each suite case requires id, scenario and optional strict_migration")
+        name = case["id"]
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name) or name.casefold() in ids:
+            raise ValueError("Provide unique case IDs (case-insensitive, 1–64 ASCII letters, digits, hyphens or underscores)")
+        ids.add(name.casefold())
+    def local(value, base):
+        if not isinstance(value, str) or not value or any(c in value for c in "\r\n\0"):
+            raise ValueError("Suite paths must be local relative paths")
+        relative = Path(value)
+        resolved = (base / relative).resolve()
+        if relative.is_absolute() or relative.drive or resolved == root or not resolved.is_relative_to(root):
+            raise ValueError("Suite paths must remain inside the suite directory")
+        return resolved
+    cases = []
+    for case in data["cases"]:
+        strict = case.get("strict_migration", False)
+        if type(strict) is not bool:
+            raise ValueError("strict_migration must be a boolean")
+        source = local(case["scenario"], root)
+        scenario = read_scenario(source)
+        builds = {key: local(value, source.parent) for key, value in scenario["builds"].items()}
+        if any(output.is_relative_to(build) for build in builds.values()):
+            raise ValueError("Suite output must be outside every served build directory")
+        cases.append((case["id"], builds, scenario["steps"], strict))
+    return cases
+
+
+def run_suite(path, output, chromium_path, timeout_ms, settle_ms, viewport, touch):
+    output = output.resolve()
+    if output.exists():
+        raise ValueError("Suite output must be a new directory")
+    cases = read_suite(path, output)
+    if chromium_path is not None and not Path(chromium_path).is_file():
+        raise ValueError("Chromium executable not found; install Chromium or select a valid path")
+    output.mkdir(parents=True, exist_ok=False)
+    entries = []
+    started = time.monotonic()
+    for name, builds, steps, strict in cases:
+        directory = "case-" + name
+        entry = {"id":name,"status":"error","failure_category":"setup","report_dir":None}
+        try:
+            result = run_scenario(builds, steps, output / directory, chromium_path,
+                                  timeout_ms=timeout_ms, settle_ms=settle_ms, viewport=viewport,
+                                  touch=touch, strict_migration=strict)
+            category = result.get("failure_category")
+            entry.update(status="pass" if result["passed"] else ("error" if category == "setup" else "fail"),
+                         failure_category=category, report_dir=directory,
+                         steps_passed=sum(step["passed"] for step in result["steps"]),
+                         planned_steps=result["planned_steps"])
+        except Exception as exc:
+            entry["error"] = str(exc)
+        entries.append(entry)
+    counts = {status: sum(item["status"] == status for item in entries) for status in ("pass","fail","error")}
+    report = {"suite_schema":1,"passed":counts["pass"] == len(entries),"counts":counts,"cases":entries,
+              "duration_seconds":round(time.monotonic()-started,3)}
+    (output / "report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    junit = ET.Element("testsuite",name="release-guard-suite",tests=str(len(entries)),failures=str(counts["fail"]),errors=str(counts["error"]),time=str(report["duration_seconds"]))
+    rows = []
+    for item in entries:
+        test = ET.SubElement(junit,"testcase",name=item["id"])
+        status = item["status"]
+        if status != "pass":
+            ET.SubElement(test,"error" if status == "error" else "failure",message=xml_safe(item.get("error") or item["failure_category"] or status))
+        link = f'<a href="{item["report_dir"]}/report.html">Inspect report</a>' if item["report_dir"] else "No case report"
+        rows.append(f'<tr><td>{html.escape(item["id"])}</td><td class="{status}">{status.upper()}</td><td>{link}</td></tr>')
+    ET.ElementTree(junit).write(output / "junit.xml",encoding="utf-8",xml_declaration=True)
+    label = "PASS" if report["passed"] else "NOT READY"
+    markup = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Release matrix</title><style>body{{background:#101615;color:#edf5ef;font:16px system-ui;margin:clamp(16px,5vw,64px)}} h1{{font-size:clamp(26px,5vw,40px)}} table{{border-collapse:collapse;width:100%;max-width:900px}}th,td{{padding:14px 8px;text-align:left;border-bottom:1px solid #35443f;overflow-wrap:anywhere}} a,.pass{{color:#70edb0}}.fail,.error{{color:#ffb1a8}}</style><h1>{label} · Release matrix</h1><p>{counts['pass']} passed · {counts['fail']} failed · {counts['error']} setup errors</p><table><thead><tr><th>Case</th><th>Status</th><th>Evidence</th></tr></thead><tbody>{''.join(rows)}</tbody></table></html>'''
+    (output / "report.html").write_text(markup,encoding="utf-8")
+    print(f"Suite {label}: {counts['pass']}/{len(entries)} passed, {counts['fail']} failed, {counts['error']} setup errors")
+    return 2 if counts["error"] else (0 if report["passed"] else 1)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--scenario",type=Path)
+    mode.add_argument("--suite",type=Path,help="Run an ordered release matrix with a fresh profile per case")
     mode.add_argument("--doctor",action="store_true",help="Check Chromium and isolated local persistence; not a game test")
     parser.add_argument("--output",type=Path,help="New report directory (required for scenario, optional for doctor)")
     parser.add_argument("--chromium")
@@ -658,7 +741,11 @@ def main():
                 raise ValueError("Doctor does not run migration scenarios")
             return run_doctor(args.output,args.chromium,args.timeout_ms,args.settle_ms,viewport,args.touch)
         if args.output is None:
-            raise ValueError("--output is required with --scenario")
+            raise ValueError("--output is required with --scenario or --suite")
+        if args.suite:
+            if args.strict_migration:
+                raise ValueError("Set strict_migration per suite case")
+            return run_suite(args.suite,args.output,args.chromium,args.timeout_ms,args.settle_ms,viewport,args.touch)
         data=read_scenario(args.scenario)
         builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
         report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=viewport,touch=args.touch,strict_migration=args.strict_migration)
