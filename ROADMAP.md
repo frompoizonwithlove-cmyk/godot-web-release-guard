@@ -7,10 +7,10 @@
 - Reproducible tests and documented limits.
 
 ## Next, guided by real usage
-- Official Godot full export verified in clean Linux CI; extend to Windows.
+- Official Godot full export verified in clean Linux CI; extend the full export job to Windows after runner/package matrix verification.
 - Native Godot `user://` (IndexedDB) migration fixture verified in clean Linux CI, with known-broken negative controls; widen to cross-browser support.
 - Expand bounded browser-life-cycle observation to more event cases and browsers as needed.
-- Simplify integration: ready-to-use GDScript adapter, consumer CI example, one-command smoke and packaged distribution.
+- Simplify integration: ready-to-use GDScript adapter and consumer CI example. Source-installable wheel and one-command smoke are implemented; validate the matrix before tagging a release.
 - Improve failed-step diagnostics (expected/actual state diff).
 - Optional viewport scenarios that preserve the adapter contract.
 - Ask maintainers of real test projects for feedback; acceptance depends on real outcomes, not vanity metrics.

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Add an installable development wheel and the `godot-release-guard` command, without publishing to PyPI.
+- Provide a one-command smoke check that refuses skipped or missing browser tests and exercises the installed CLI outside the checkout.
+- Run CI on Linux Python 3.11 and Windows Python 3.12; publish only the built wheel as a CI artifact.
 - Observe context-wide console errors and uncaught exceptions, including popup pages; fail on observed crashes or unexpected primary closure.
 - Observe delayed errors for a bounded interval before build transitions/restarts and the final verdict; configurable `--settle-ms`.
 - Add a native Godot FileAccess user:// fixture with read-only confirmation of the synthetic IndexedDB record, migration and corruption scenarios, and a deliberately broken native migration control.

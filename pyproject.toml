@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "godot-web-release-guard"
+version = "0.1.1.dev0"
+description = "Local browser release regression tests for Godot Web games"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["playwright==1.62.0"]
+keywords = ["godot", "playwright", "web", "regression-testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Source = "https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard"
+Issues = "https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/issues"
+
+[project.scripts]
+godot-release-guard = "release_guard:main"
+
+[tool.setuptools]
+py-modules = ["release_guard"]
