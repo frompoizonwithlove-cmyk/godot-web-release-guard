@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/banner.svg" width="100%" alt="Godot Web Release Guard: catch save regressions before release">
+<img src="docs/banner-terminal.svg" width="100%" alt="Godot Web Release Guard: catch save regressions before release">
 
 [![Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml)
 
