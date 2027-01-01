@@ -11,7 +11,7 @@
 - Native Godot `user://` (IndexedDB) migration fixture verified in clean Linux CI, with known-broken negative controls; widen to cross-browser support.
 - Expand bounded browser-life-cycle observation to more event cases and browsers as needed.
 - Consumer adapter/example introduced; gather independent feedback, improve supported layouts and verify the full export on additional platforms.
-- Improve failed-step diagnostics (expected/actual state diff).
+- Extend the self-contained HTML and structured failed-step reports with richer reproducibility metadata and usability feedback.
 - Extend the tested viewport/touch contract beyond root-window Controls, and test actual physical devices when possible.
 - Ask maintainers of real test projects for feedback; acceptance depends on real outcomes, not vanity metrics.
 

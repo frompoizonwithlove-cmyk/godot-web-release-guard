@@ -1,5 +1,7 @@
 """Local web-build release regression runner. See README for the QA adapter contract."""
 import argparse
+import base64
+import html
 import hashlib
 import json
 import mimetypes
@@ -74,6 +76,137 @@ def validate_steps(steps, builds):
         raise ValueError("A regression scenario must finish with an assertion")
 
 
+# Compare the snapshot and project only the asserted top-level fields in the
+# same browser observation. Differences are bounded, but a truncated diff
+# still fails; typed undefined/nonfinite values never become JSON null.
+COMPARE_SNAPSHOT = """(want) => {
+    const source=window.__releaseGuard.snapshot();
+    const typeOf=v=>v===null?'null':Array.isArray(v)?'array':
+        typeof v==='number'&&!Number.isFinite(v)?'nonfinite':typeof v==='object'&&
+        Object.getPrototypeOf(v)!==Object.prototype&&Object.getPrototypeOf(v)!==null?'non-json-object':typeof v;
+    const safe=(v,depth=0)=>{
+        const t=typeOf(v);
+        if(t==='undefined'||t==='nonfinite'||t==='bigint'||t==='symbol'||t==='function'||t==='non-json-object')return String(v);
+        if(t==='string')return v.length>2000?v.slice(0,2000)+'…':v;
+        if(t!=='object'&&t!=='array')return v;
+        if(depth>=8)return '[diagnostic depth limit]';
+        if(t==='array')return v.slice(0,100).map(x=>safe(x,depth+1));
+        return Object.fromEntries(Object.keys(v).slice(0,100).map(k=>[k,safe(v[k],depth+1)]));
+    };
+    const differences=[];
+    let total=0;
+    const next=(path,key)=>path+'/'+String(key).replace(/~/g,'~0').replace(/\\//g,'~1');
+    const add=(path,kind,expected,actual,expectedType=typeOf(expected),actualType=typeOf(actual))=>{
+        total++;
+        if(differences.length<100)differences.push({path,kind,expected:safe(expected),actual:safe(actual),expected_type:expectedType,actual_type:actualType});
+    };
+    const compare=(actual,expected,path)=>{
+        const at=typeOf(actual), et=typeOf(expected);
+        if(at!==et){add(path,'type_mismatch',expected,actual);return;}
+        if(at==='array'){
+            if(actual.length!==expected.length)add(path,'length_mismatch',expected.length,actual.length,'number','number');
+            for(let i=0;i<Math.min(actual.length,expected.length);i++){
+                if(!Object.hasOwn(actual,i))add(next(path,i),'missing',expected[i],undefined, typeOf(expected[i]),'missing');
+                else compare(actual[i],expected[i],next(path,i));
+            }
+        }else if(at==='object'){
+            for(const k of Object.keys(expected)){
+                if(!Object.hasOwn(actual,k))add(next(path,k),'missing',expected[k],undefined,typeOf(expected[k]),'missing');
+                else compare(actual[k],expected[k],next(path,k));
+            }
+            for(const k of Object.keys(actual)){if(!Object.hasOwn(expected,k))add(next(path,k),'unexpected',undefined,actual[k],'missing',typeOf(actual[k]));}
+        }else if(actual!==expected)add(path,'value_mismatch',expected,actual);
+    };
+    let actual;
+    if(typeOf(source)!=='object'){add('','type_mismatch',want,source); actual=safe(source);}
+    else {
+        actual=Object.fromEntries(Object.keys(want).filter(k=>Object.hasOwn(source,k)).map(k=>[k,safe(source[k])]));
+        for(const k of Object.keys(want)){
+            if(!Object.hasOwn(source,k))add(next('',k),'missing',want[k],undefined,typeOf(want[k]),'missing');
+            else compare(source[k],want[k],next('',k));
+        }
+    }
+    return {ok:total===0,actual,differences,differences_total:total};
+}"""
+
+
+def write_html_report(report, output):
+    """Self-contained, escaped, static HTML; no script or remote assets."""
+    esc = lambda value: html.escape(str(value), quote=True)
+    pretty = lambda value: esc(json.dumps(value, ensure_ascii=False))
+    status = "PASS" if report["passed"] else "FAIL"
+    steps = report["steps"]
+    success = sum(bool(step["passed"]) for step in steps)
+    planned = report["planned_steps"]
+    not_reached = planned-len(steps)
+    rows = "".join(
+        f'<tr><td>{step["n"]}</td><td>{esc(step["operation"])}</td>'
+        f'<td class="{"good" if step["passed"] else "bad"}">{"PASS" if step["passed"] else "FAIL"}</td></tr>'
+        for step in steps
+    )
+    detail_rows = []
+    total = 0
+    for step in steps:
+        total += step.get("differences_total", 0)
+        for diff in step.get("differences", []):
+            detail_rows.append(
+                f'<tr><td>{step["n"]}</td><td><code>{esc(diff["path"] or "/")}</code></td>'
+                f'<td>{esc(diff["kind"])}</td><td><pre>{pretty(diff["expected"])}</pre><small>{esc(diff["expected_type"])}</small></td>'
+                f'<td><pre>{pretty(diff["actual"])}</pre><small>{esc(diff["actual_type"])}</small></td></tr>'
+            )
+    detail = (
+        '<div class="scroll"><table><thead><tr><th>Step</th><th>Field</th><th>Difference</th><th>Expected</th><th>Actual</th></tr></thead><tbody>'
+        + "".join(detail_rows) + f'</tbody></table></div><p>{len(detail_rows)} of {total} differences shown</p>'
+        if detail_rows else '<p>No assertion differences recorded.</p>'
+    )
+    screenshot = next((name for name in ("failure.png", "final.png") if (output/name).is_file()), None)
+    if screenshot:
+        encoded = base64.b64encode((output/screenshot).read_bytes()).decode("ascii")
+        visual = f'<p>{esc(screenshot)}</p><img alt="{esc(screenshot)}" src="data:image/png;base64,{encoded}">'
+    else:
+        visual = '<p>No browser screenshot was captured.</p>'
+    errors = ''.join(
+        f'<h3>{esc(label)} · {len(report[key])}</h3><pre>{esc(chr(10).join(report[key]) or "None")}</pre>'
+        for label,key in (("Console/exception","console_errors"),("Lifecycle","lifecycle_errors"),("Blocked requests","blocked_requests"))
+    )
+    vp = report["viewport"]
+    builds = "".join(f'<li>{esc(name)}: {len(manifest)} files</li>' for name,manifest in report["manifests"].items())
+    markup = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Godot Web Release Guard — {status}</title>
+<style>
+:root{{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0c1323;color:#e5edf8}}
+body{{margin:0 auto;max-width:1120px;padding:32px 18px 56px}}
+header{{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #29364b;padding-bottom:24px}}
+h1{{font-size:clamp(24px,4vw,36px);margin:0}} h2{{font-size:20px;margin-top:0}} h3{{font-size:16px}}
+.badge{{border-radius:24px;padding:8px 18px;font-weight:800;letter-spacing:.08em;background:#1f2937}}
+.good{{color:#6ee7b7}} .bad{{color:#fda4af}} .meta{{color:#a7b5ca}}
+.metrics{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}}
+.metric,section{{background:#121e31;border:1px solid #29364b;border-radius:12px;padding:18px}}
+.metric strong{{display:block;font-size:23px;margin-top:6px;color:#f8fafc}}
+section{{margin-top:16px}} table{{border-collapse:collapse;width:100%;text-align:left}} th,td{{padding:10px;border-bottom:1px solid #29364b;vertical-align:top}}
+th{{color:#a7b5ca;font-size:13px}} .scroll{{overflow-x:auto}} pre,code{{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}}
+pre{{margin:0;font:13px/1.55 ui-monospace,monospace}} small{{color:#a7b5ca}} img{{max-width:100%;height:auto;border-radius:8px}}
+footer{{margin-top:24px;color:#a7b5ca;font-size:13px}}
+</style></head>
+<body><header><div><div class="meta">GODOT WEB RELEASE GUARD</div><h1>Release verification</h1></div><div class="badge {'good' if report['passed'] else 'bad'}">{status}</div></header>
+<div class="metrics"><div class="metric">Passed / planned<strong>{success} / {planned}</strong><small>{len(steps)} reached · {not_reached} not reached</small></div>
+<div class="metric">Viewport<strong>{vp['width']} × {vp['height']}</strong></div>
+<div class="metric">Input<strong>{esc(report['input'])}</strong></div>
+<div class="metric">Duration<strong>{report['duration_seconds']:.2f} s</strong></div></div>
+<section><h2>Outcome</h2><p>{esc("Scenario completed successfully." if report['passed'] else ("State mismatch at step "+str(next((step["n"] for step in steps if not step["passed"]),len(steps))) if detail_rows else "Scenario did not pass."))}</p>
+<details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></section>
+<section><h2>Expected vs actual</h2>{detail}</section>
+<section><h2>Step timeline</h2><p>{not_reached} not reached</p><div class="scroll"><table><thead><tr><th>Step</th><th>Operation</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></div></section>
+<section><h2>Browser evidence</h2>{visual}</section>
+<section><h2>Browser diagnostics</h2>{errors}</section>
+<section><h2>Build manifests</h2><ul>{builds}</ul><p>File hashes are included in the companion JSON report.</p></section>
+<footer>Local synthetic/test run. Reports may contain test state and screenshots; inspect before sharing. A passing scenario is not a universal compatibility or security guarantee.</footer>
+</body></html>"""
+    (output/"report.html").write_text(markup,encoding="utf-8")
+
+
 class ReleaseServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -121,7 +254,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
+    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
     started = time.monotonic()
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -218,27 +351,22 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                             page.mouse.click(*coord)
                     elif op=="expect":
                         try:
-                            predicate = """(want) => {
-                                const equal = (actual, expected) => {
-                                    if (actual === expected) return true;
-                                    if (actual === null || expected === null || typeof actual !== "object" || typeof expected !== "object") return false;
-                                    if (Array.isArray(actual) || Array.isArray(expected)) return Array.isArray(actual) && Array.isArray(expected) && actual.length === expected.length && expected.every((v,i)=>Object.hasOwn(actual,i)&&equal(actual[i],v));
-                                    const keys = Object.keys(expected);
-                                    return Object.keys(actual).length === keys.length && keys.every(k=>Object.hasOwn(actual,k)&&equal(actual[k],expected[k]));
-                                };
-                                const actual=window.__releaseGuard.snapshot();
-                                return actual !== null && typeof actual === "object" && Object.entries(want).every(([k,v])=>Object.hasOwn(actual,k)&&equal(actual[k],v));
-                            }"""
                             deadline = time.monotonic() + timeout_ms / 1000
-                            while not page.evaluate(predicate, val):
+                            while True:
+                                observed = page.evaluate(COMPARE_SNAPSHOT,val)
+                                if observed["ok"]:
+                                    break
                                 check_health()
                                 if time.monotonic() >= deadline:
-                                    raise TimeoutError("Expected state not reached")
+                                    record["expected"]=val
+                                    record["actual"]=observed["actual"]
+                                    record["differences"]=observed["differences"]
+                                    record["differences_total"]=observed["differences_total"]
+                                    raise RuntimeError(f"State mismatch. Expected {val!r}; actual {observed['actual']!r}")
                                 page.wait_for_timeout(50)
-                        except Exception as exc:
+                        except Exception:
                             check_health()
-                            actual=page.evaluate("() => window.__releaseGuard.snapshot()")
-                            raise RuntimeError(f"State mismatch. Expected {val!r}; actual {actual!r}") from exc
+                            raise
                     check_health()
                     record["passed"]=True
                 settle()
@@ -269,6 +397,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if not report["passed"]:
         ET.SubElement(case,"failure",message=report["error"] or "Failed").text=report["error"]
     ET.ElementTree(suite).write(output/"junit.xml",encoding="utf-8",xml_declaration=True)
+    write_html_report(report,output)
     return report
 
 

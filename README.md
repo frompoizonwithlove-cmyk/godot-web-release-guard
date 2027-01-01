@@ -20,7 +20,7 @@ This is an independent community project, not affiliated with or endorsed by God
 | Profile isolation | Drives your QA adapter and compares literal expected states |
 | Restart recovery | Closes and reopens the browser instead of merely refreshing |
 | Runtime regressions | Fails on browser-context console errors and uncaught exceptions, observed page/context lifecycle failures, missing adapter, blocked requests, or mismatches |
-| Evidence | Writes JSON, JUnit XML, SHA-256 file manifest, and final/failure screenshot |
+| Evidence | Writes self-contained HTML, structured JSON, JUnit XML, SHA-256 file manifest, and final/failure screenshot |
 
 ## Quick start
 
@@ -103,6 +103,8 @@ The example above is structural; implement it from real state and control positi
 ```
 
 Specify build paths relative to the scenario, and ensure each directory contains an `index.html`. The output directory must be new and outside the served builds. Exit code 0 = success, 1 = scenario failure, 2 = invalid input/setup error.
+
+Open `reports/web-release/report.html` to see the verdict, planned/reached steps, field-by-field expected/actual differences, browser diagnostics, and embedded screenshot. It works offline without JavaScript or remote assets. The JSON report includes typed differences at JSON Pointer paths (including missing, unexpected, undefined and non-finite values); only asserted top-level snapshot fields are included on mismatches. Output can still contain test state and screenshots, so review before sharing.
 
 ## Scope and privacy
 

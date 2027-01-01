@@ -93,6 +93,9 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(report["passed"], report)
         self.assertTrue((p/"report.json").is_file())
         self.assertTrue((p/"junit.xml").is_file())
+        html=(p/"report.html").read_text(encoding="utf-8")
+        self.assertIn("PASS",html)
+        self.assertIn("data:image/png;base64,",html)
 
     def test_detects_migration_state_loss(self):
         report = run_scenario({"v1":self._fixture(1),"v2":self._fixture(2,bad=True)},self.steps,self.root/"fail",BROWSER)
@@ -203,6 +206,63 @@ class BrowserTests(unittest.TestCase):
                        self.root/"outside",BROWSER,viewport=(390,844))
         self.assertFalse(r["passed"],r)
         self.assertIn("Missing or invalid target",r["error"])
+
+    def test_structured_diff_and_self_contained_html(self):
+        folder=self.root/"structured"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<script>window.__releaseGuard={snapshot:()=>({nested:{a:null,extra:3,items:[2,1]},'
+            'html:"<scr"+"ipt>synthetic</scr"+"ipt>",unrelated:"omit-this-synthetic-value"}),targets:()=>({})}</script>')
+        out=self.root/"diff"
+        expected={"nested":{"a":1,"missing":None,"items":[1,2]},"html":"safe"}
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":expected}],out,BROWSER,timeout_ms=1500)
+        self.assertFalse(r["passed"],r)
+        rows=r["steps"][-1]["differences"]
+        by_path={row["path"]:row for row in rows}
+        self.assertEqual(by_path["/nested/a"]["actual"],None)
+        self.assertEqual(by_path["/nested/a"]["expected"],1)
+        self.assertEqual(by_path["/nested/missing"]["kind"],"missing")
+        self.assertEqual(by_path["/nested/extra"]["kind"],"unexpected")
+        self.assertEqual(by_path["/nested/items/0"]["expected"],1)
+        self.assertEqual(by_path["/nested/items/0"]["actual"],2)
+        self.assertEqual(by_path["/html"]["actual"],"<script>synthetic</script>")
+        self.assertNotIn("omit-this-synthetic-value",(out/"report.json").read_text())
+        html=(out/"report.html").read_text(encoding="utf-8")
+        self.assertIn("FAIL",html)
+        self.assertIn("&lt;script&gt;synthetic&lt;/script&gt;",html)
+        self.assertNotIn("<script>synthetic</script>",html)
+        self.assertNotIn("omit-this-synthetic-value",html)
+        self.assertIn("data:image/png;base64,",html)
+
+    def test_failed_report_distinguishes_unreached_steps_and_escaped_paths(self):
+        folder=self.root/"unreached"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<script>window.__releaseGuard={snapshot:()=>({"a/b~":1}),targets:()=>({})}</script>')
+        out=self.root/"unreached-report"
+        steps=[{"load":"v1"},{"expect":{"a/b~":2}},{"restart":True},{"expect":{"a/b~":1}}]
+        r=run_scenario({"v1":folder},steps,out,BROWSER,timeout_ms=1500)
+        self.assertFalse(r["passed"],r)
+        self.assertEqual(r["planned_steps"],4)
+        self.assertEqual(len(r["steps"]),2)
+        self.assertEqual(r["steps"][-1]["differences"][0]["path"],"/a~1b~0")
+        html=(out/"report.html").read_text(encoding="utf-8")
+        self.assertIn("2 not reached",html)
+        self.assertIn("1 / 4",html)
+
+    def test_diff_distinguishes_undefined_nonfinite_and_null(self):
+        folder=self.root/"nonfinite"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<script>window.__releaseGuard={snapshot:()=>({n:NaN,u:undefined,i:Infinity}),targets:()=>({})}</script>')
+        out=self.root/"typed"
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"n":None,"u":None,"i":None}}],out,BROWSER,timeout_ms=1500)
+        self.assertFalse(r["passed"],r)
+        rows={row["path"]:row for row in r["steps"][-1]["differences"]}
+        self.assertEqual(rows["/n"]["actual_type"],"nonfinite")
+        self.assertEqual(rows["/n"]["actual"],"NaN")
+        self.assertEqual(rows["/u"]["actual_type"],"undefined")
+        self.assertEqual(rows["/i"]["actual"],"Infinity")
 
     def test_missing_adapter_fails(self):
         r=run_scenario({"v1":self._fixture(1,marker=False)},[{"load":"v1"},{"expect":{"version":1}}],self.root/"missing",BROWSER,timeout_ms=1500)
