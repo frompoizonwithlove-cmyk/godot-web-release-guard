@@ -106,8 +106,13 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500):
+def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500, viewport=(960,540), touch=False):
     from playwright.sync_api import sync_playwright
+    if not isinstance(viewport,(tuple,list)) or len(viewport)!=2 or not all(type(v) is int and 240<=v<=3840 for v in viewport):
+        raise ValueError("Viewport width and height must be integers between 240 and 3840")
+    if type(touch) is not bool:
+        raise ValueError("Touch must be a boolean")
+    width,height=viewport
     if type(settle_ms) is not int or not 100 <= settle_ms <= 5000:
         raise ValueError("settle_ms must be between 100 and 5000")
     manifests = {key:manifest(path) for key,path in builds.items()}
@@ -116,7 +121,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"manifests":manifests}
+    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
     started = time.monotonic()
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -158,7 +163,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                         close_current()
                         check_health()
                     server.root = Path(builds[build]).resolve()
-                    context = pw.chromium.launch_persistent_context(profile,executable_path=chromium_path,headless=True,viewport={"width":960,"height":540},service_workers="block")
+                    context = pw.chromium.launch_persistent_context(profile,executable_path=chromium_path,headless=True,viewport={"width":width,"height":height},has_touch=touch,service_workers="block")
                     def route_request(route):
                         url = route.request.url
                         if urlsplit(url).scheme in ("data","blob") or urlsplit(url).scheme + "://" + urlsplit(url).netloc == origin:
@@ -205,9 +210,12 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                         start(current)
                     elif op=="click":
                         coord=page.evaluate("(key) => window.__releaseGuard.targets()[key] ?? null",val)
-                        if not isinstance(coord,list) or len(coord)!=2 or not all(type(v) in (float,int) and math.isfinite(v) for v in coord) or not (0<=coord[0]<960 and 0<=coord[1]<540):
+                        if not isinstance(coord,list) or len(coord)!=2 or not all(type(v) in (float,int) and math.isfinite(v) for v in coord) or not (0<=coord[0]<width and 0<=coord[1]<height):
                             raise RuntimeError(f"Missing or invalid target: {val}")
-                        page.mouse.click(*coord)
+                        if touch:
+                            page.touchscreen.tap(*coord)
+                        else:
+                            page.mouse.click(*coord)
                     elif op=="expect":
                         try:
                             predicate = """(want) => {
@@ -270,11 +278,16 @@ def main():
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--chromium")
     parser.add_argument("--settle-ms", type=int, default=500, help="Observe browser errors before transitions/end (100–5000 ms, default 500)")
+    parser.add_argument("--viewport", default="960x540", help="Browser viewport in CSS pixels WIDTHxHEIGHT (240–3840 each)")
+    parser.add_argument("--touch", action="store_true", help="Activate named targets with emulated Chromium touch input")
     args=parser.parse_args()
     try:
         data=json.loads(args.scenario.read_text(encoding="utf-8"))
         builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
-        report=run_scenario(builds,data["steps"],args.output,args.chromium,settle_ms=args.settle_ms)
+        dimensions=args.viewport.lower().split("x")
+        if len(dimensions)!=2 or not all(v.isascii() and v.isdigit() for v in dimensions):
+            raise ValueError("Viewport must be WIDTHxHEIGHT, e.g. 844x390")
+        report=run_scenario(builds,data["steps"],args.output,args.chromium,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
         return 0 if report["passed"] else 1
     except Exception as exc:

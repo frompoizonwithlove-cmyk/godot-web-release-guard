@@ -12,7 +12,7 @@
 - Expand bounded browser-life-cycle observation to more event cases and browsers as needed.
 - Consumer adapter/example introduced; gather independent feedback, improve supported layouts and verify the full export on additional platforms.
 - Improve failed-step diagnostics (expected/actual state diff).
-- Optional viewport scenarios that preserve the adapter contract.
+- Extend the tested viewport/touch contract beyond root-window Controls, and test actual physical devices when possible.
 - Ask maintainers of real test projects for feedback; acceptance depends on real outcomes, not vanity metrics.
 
 Not planned: production telemetry, shared browser credentials, external scanning, comprehensive game automation, paid features, or modifying source game data through the runner.

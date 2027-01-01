@@ -90,6 +90,12 @@ jobs:
         run: python examples/consumer/build.py --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
       - name: Verify reusable adapter against moved real Godot buttons
         run: python release_guard.py --scenario examples/consumer/scenario.json --output reports/consumer
+      - name: Verify touch input and responsive Godot controls at three viewports
+        shell: bash
+        run: |
+          for size in 568x320 844x390 1024x768; do
+            python release_guard.py --scenario examples/consumer/scenario.json --output "reports/consumer-$size" --viewport "$size" --touch
+          done
       - name: Verify production-like build omits the QA bridge
         run: python examples/consumer/check_production.py
       - name: Preserve synthetic QA evidence
@@ -119,5 +125,8 @@ jobs:
             reports/consumer/report.json
             reports/consumer/junit.xml
             reports/consumer/*.png
+            reports/consumer-*/report.json
+            reports/consumer-*/junit.xml
+            reports/consumer-*/*.png
           if-no-files-found: warn
           retention-days: 7
