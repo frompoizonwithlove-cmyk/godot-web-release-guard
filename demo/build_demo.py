@@ -9,13 +9,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot", help="Path to Godot 4.8 executable")
     parser.add_argument("--include-regression-fixture", action="store_true", help="Also export an intentionally broken synthetic v2 for negative-control tests")
+    parser.add_argument("--include-native-fixtures", action="store_true", help="Also export the native FileAccess / IndexedDB demo")
     args = parser.parse_args()
     base = Path(__file__).resolve().parent
     files = ("project.godot", "export_presets.cfg", "Main.tscn", "Main.gd", "Version.gd", "Inspect.gd")
-    variants = [("v1", 1, True), ("v2", 2, True)]
+    variants = [("v1", 1, True, False), ("v2", 2, True, False)]
     if args.include_regression_fixture:
-        variants.append(("v2-broken", 2, False))
-    for name, version, migrate in variants:
+        variants.append(("v2-broken", 2, False, False))
+    if args.include_native_fixtures:
+        variants.extend([("native-v1", 1, True, True), ("native-v2", 2, True, True)])
+        if args.include_regression_fixture:
+            variants.append(("native-v2-broken", 2, False, True))
+    for name, version, migrate, native in variants:
         destination = base / "build" / name
         if destination.exists():
             raise SystemExit(f"Build directory already exists: {destination}. Back it up or choose a clean checkout before rebuilding.")
@@ -24,7 +29,7 @@ def main():
             game.mkdir()
             for source in files:
                 shutil.copyfile(base / "game" / source, game / source)
-            (game / "Version.gd").write_text(f"extends RefCounted\nconst NUMBER = {version}\nconst MIGRATE = {str(migrate).lower()}\n", encoding="utf-8")
+            (game / "Version.gd").write_text(f"extends RefCounted\nconst NUMBER = {version}\nconst MIGRATE = {str(migrate).lower()}\nconst NATIVE = {str(native).lower()}\n", encoding="utf-8")
             subprocess.run([args.godot, "--headless", "--path", str(game), "--import"], check=True, timeout=180)
             out = Path(tmp) / "web"
             out.mkdir()

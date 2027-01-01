@@ -8,7 +8,7 @@
 
 ## Next, guided by real usage
 - Official Godot full export verified in clean Linux CI; extend to Windows.
-- Native Godot `user://` (IndexedDB) migration and file persistence with known-broken negative controls.
+- Native Godot `user://` (IndexedDB) migration fixture, with known-broken negative controls; widen to failure handling and cross-browser support after Linux CI verification.
 - Detect runtime errors across browser pages and at lifecycle boundaries.
 - Simplify integration: ready-to-use GDScript adapter, consumer CI example, one-command smoke and packaged distribution.
 - Improve failed-step diagnostics (expected/actual state diff).

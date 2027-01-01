@@ -1,6 +1,8 @@
 extends Control
 const CONFIG = preload("res://Version.gd")
 const VERSION = CONFIG.NUMBER
+const NATIVE = CONFIG.NATIVE
+const SAVE_PATH = "user://release-guard-synthetic.json"
 const KEY = "release-guard-synthetic-demo-v1"
 const INVALID_FIXTURE = "{synthetic-invalid"
 var state: Dictionary = {}
@@ -20,12 +22,78 @@ func _ready() -> void:
     if OS.has_feature("web"):
         # This is a QA fixture and is never part of a production game.
         JavaScriptBridge.eval("window.__releaseGuard = {snapshot:()=>window.__rgState,targets:()=>{const r=document.querySelector('canvas').getBoundingClientRect();const scaleX=r.width/960,scaleY=r.height/540;return {add:[r.x+360*scaleX,r.y+375*scaleY],switch:[r.x+600*scaleX,r.y+375*scaleY],damage:[r.x+480*scaleX,r.y+452*scaleY]}}}", true)
+        if NATIVE:
+            install_durability_probe()
     update_view()
 
+func install_durability_probe() -> void:
+    # QA-only read-only probe for Godot 4.8's Emscripten IDBFS.
+    # FileAccess is the only writer. A restart verifies the real restore path.
+    JavaScriptBridge.eval("""
+    window.__rgCheckDurable = (path, expected) => {
+        const generation = window.__rgState;
+        if (expected === null) return;
+        let remaining = 70;
+        const read = () => {
+            if (window.__rgState !== generation || remaining-- <= 0) return;
+            let request;
+            try { request = indexedDB.open('/userfs'); } catch (_) { return; }
+            request.onupgradeneeded = () => request.transaction.abort();
+            request.onerror = () => setTimeout(read, 100);
+            request.onsuccess = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); return; }
+                let match = false;
+                const transaction = db.transaction('FILE_DATA', 'readonly');
+                const lookup = transaction.objectStore('FILE_DATA').get(path);
+                lookup.onsuccess = () => {
+                    const bytes = lookup.result?.contents;
+                    if (bytes) match = new TextDecoder().decode(bytes) === expected;
+                };
+                transaction.oncomplete = () => {
+                    db.close();
+                    if (window.__rgState !== generation) return;
+                    if (match) generation.durable = true;
+                    else setTimeout(read, 100);
+                };
+                transaction.onabort = () => db.close();
+            };
+        };
+        read();
+    };
+    """, true)
+
+func read_raw() -> Variant:
+    if NATIVE:
+        if not FileAccess.file_exists(SAVE_PATH):
+            return null
+        var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+        if file == null:
+            push_error("Could not read synthetic save")
+            return null
+        var raw = file.get_as_text()
+        file.close()
+        return raw
+    return JavaScriptBridge.get_interface("localStorage").getItem(KEY)
+
+func write_raw(raw: String) -> void:
+    if NATIVE:
+        var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+        if file == null:
+            push_error("Could not open synthetic save for writing")
+            return
+        file.store_string(raw)
+        file.flush()
+        if file.get_error() != OK:
+            push_error("Synthetic save write failed")
+        file.close()
+    else:
+        JavaScriptBridge.get_interface("localStorage").setItem(KEY, raw)
+
 func load_saved() -> void:
-    if not OS.has_feature("web"):
+    if not OS.has_feature("web") and not NATIVE:
         return
-    var raw = JavaScriptBridge.get_interface("localStorage").getItem(KEY)
+    var raw = read_raw()
     if raw == null:
         return
     var parser := JSON.new()
@@ -62,8 +130,8 @@ func valid(value: Variant) -> bool:
     return true
 
 func persist() -> void:
-    if not corrupt and OS.has_feature("web"):
-        JavaScriptBridge.get_interface("localStorage").setItem(KEY, JSON.stringify(state))
+    if not corrupt and (OS.has_feature("web") or NATIVE):
+        write_raw(JSON.stringify(state))
 
 func label(text: String, at: Vector2, width: float, size: int) -> Label:
     var node := Label.new()
@@ -77,7 +145,7 @@ func label(text: String, at: Vector2, width: float, size: int) -> Label:
 
 func build_ui() -> void:
     label("RELEASE GUARD  /  DEMO", Vector2(30,40),900,30)
-    label("Synthetic profiles > browser restart > version migration",Vector2(30,105),900,19)
+    label("Native FileAccess / user:// / IndexedDB" if NATIVE else "Synthetic profiles > browser restart > version migration",Vector2(30,105),900,19)
     display = label("",Vector2(20,190),920,44)
     add_button = Button.new()
     add_button.text = "+ 1 coin"
@@ -109,8 +177,8 @@ func build_ui() -> void:
     damage.size = Vector2(230,44)
     add_child(damage)
     damage.pressed.connect(func():
-        if not corrupt and OS.has_feature("web"):
-            JavaScriptBridge.get_interface("localStorage").setItem(KEY, INVALID_FIXTURE)
+        if not corrupt and (OS.has_feature("web") or NATIVE):
+            write_raw(INVALID_FIXTURE)
             update_view()
     )
     label("QA-only example • no personal information",Vector2(40,486),880,17)
@@ -118,13 +186,13 @@ func build_ui() -> void:
 func update_view() -> void:
     var data = {"slot": state.slot, "coins": state.profiles[state.slot].coins, "version": VERSION, "corrupt": corrupt}
     if OS.has_feature("web"):
-        data.raw_matches_fixture = str(JavaScriptBridge.get_interface("localStorage").getItem(KEY)) == INVALID_FIXTURE
+        data.raw_matches_fixture = str(read_raw()) == INVALID_FIXTURE
     if corrupt and OS.has_feature("web"):
-        data.preserved = str(JavaScriptBridge.get_interface("localStorage").getItem(KEY)) == corrupt_raw
+        data.preserved = str(read_raw()) == corrupt_raw
     if VERSION == 2:
         data.badge = state.profiles[state.slot].get("badge")
     if OS.has_feature("web") and not corrupt:
-        var raw = JavaScriptBridge.get_interface("localStorage").getItem(KEY)
+        var raw = read_raw()
         if raw != null:
             var reader := JSON.new()
             if reader.parse(str(raw)) == OK and reader.data is Dictionary:
@@ -139,4 +207,11 @@ func update_view() -> void:
     add_button.disabled = corrupt
     switch_button.disabled = corrupt
     if OS.has_feature("web"):
+        if NATIVE:
+            data.storage = "user://"
+            data.persistent_fs = OS.is_userfs_persistent()
+            data.durable = false
         JavaScriptBridge.eval("window.__rgState="+JSON.stringify(data),true)
+        if NATIVE:
+            var path = OS.get_user_data_dir().path_join(SAVE_PATH.get_file())
+            JavaScriptBridge.eval("window.__rgCheckDurable("+JSON.stringify(path)+","+JSON.stringify(read_raw())+")",true)
