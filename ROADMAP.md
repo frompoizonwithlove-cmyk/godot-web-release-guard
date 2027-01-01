@@ -5,7 +5,7 @@ The project focuses on preventing web-release regressions that can silently affe
 ## Available now
 
 - Declarative local release scenarios; read-only QA adapter; real browser restarts.
-- Native Godot `user://` and localStorage persistence fixtures with known-broken negative controls.
+- Native Godot `user://` and localStorage persistence and corrupt-save upgrade fixtures with known-broken negative controls.
 - Self-contained HTML diagnostics, structured JSON, JUnit, screenshots and build manifests.
 - Source-installable CLI; Windows and Linux runner verification, Linux official Godot export verification.
 - Reusable GitHub Actions integration, with passing and failing consumer fixtures on Windows and Linux.
@@ -16,7 +16,7 @@ The project focuses on preventing web-release regressions that can silently affe
 
 | Priority | Feature | Acceptance condition |
 |---|---|---|
-| P0 | Expanded migration fixtures and CI matrix input | Add a third real Godot schema and corrupt-save upgrade coverage; expose suite mode in the reusable Action. |
+| P0 | Expanded migration fixtures and CI matrix input | Add a third real Godot schema; expose suite mode in the reusable Action. |
 | P1 | Android release verification (planned) | Two synthetic Godot APKs on a dedicated emulator: preserve progress across update and restart; reject a known-broken migration. Physical devices remain separate validation. |
 | P1 | Native Windows export verification | Reproduce the full official Godot build and persistence matrix on Windows CI. |
 | P1 | Opt-in PWA release check | Test online installation, offline restart, update and another offline restart; detect stale or missing assets without erasing saves. |

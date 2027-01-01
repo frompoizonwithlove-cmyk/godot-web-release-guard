@@ -14,6 +14,16 @@
       "id": "consumer",
       "scenario": "examples/consumer/scenario-reopen.json",
       "strict_migration": true
+    },
+    {
+      "id": "web-corrupt-upgrade",
+      "scenario": "demo/scenario-corrupt-upgrade.json",
+      "strict_migration": true
+    },
+    {
+      "id": "native-corrupt-upgrade",
+      "scenario": "demo/scenario-native-corrupt-upgrade.json",
+      "strict_migration": true
     }
   ]
 }

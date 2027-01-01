@@ -81,6 +81,17 @@ The source-only example excludes Godot engine binaries and Web templates. [Offic
 <p><em>Actual browser run: version 2 loaded two previously earned demo coins.</em></p>
 </div>
 
+### Corrupt save across an upgrade
+
+The synthetic fixtures also exercise exact malformed bytes through v1 restart, v2 upgrade, disabled write controls and another v2 restart:
+
+```bash
+godot-release-guard --scenario demo/scenario-corrupt-upgrade.json --strict-migration --output reports/corrupt-upgrade
+godot-release-guard --scenario demo/scenario-native-corrupt-upgrade.json --strict-migration --output reports/native-corrupt-upgrade
+```
+
+The deliberately broken exports named `v2-reset-corrupt` and `native-v2-reset-corrupt` overwrite an **isolated synthetic** invalid save to demonstrate detection. They are exported only with `--include-regression-fixture`; never deploy or use them with real saves. The runner itself does not mutate saves except through explicitly declared QA-only controls. Inspect the failed assertion and preserve backups for diagnosis.
+
 ### Native Godot file persistence
 
 The same synthetic game also has a native `FileAccess` variant, using a single JSON file under `user://`, rather than the browser's localStorage API:
