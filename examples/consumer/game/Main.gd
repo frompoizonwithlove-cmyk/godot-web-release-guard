@@ -22,9 +22,9 @@ func _ready() -> void:
     count_label.add_theme_font_size_override("font_size",29)
     add_child(count_label)
     collect = Button.new()
-    collect.text = "Collect a coin"
-    collect.position = Vector2(170,300) if VERSION == 1 else Vector2(630,210)
-    collect.size = Vector2(180,80)
+    collect.text = "Coin"
+    collect.position = Vector2(20,300) if VERSION == 1 else Vector2(860,210)
+    collect.size = Vector2(72,48)
     add_child(collect)
     collect.pressed.connect(func():
         coins += 1

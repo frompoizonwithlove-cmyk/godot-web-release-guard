@@ -52,6 +52,14 @@ class CoreTests(unittest.TestCase):
             with self.subTest(value=invalid), self.assertRaises(ValueError):
                 validate_steps([{"load":"v1"},{"expect":{"nested":[invalid]}}], {"v1"})
 
+    def test_invalid_viewport_or_input_rejected_before_output(self):
+        for viewport,touch in (((0,540),False),((960,9999),False),((960.5,540),False),
+                               ((960,),False),((True,540),False),((960,540),"touch")):
+            with self.subTest(viewport=viewport,touch=touch), self.assertRaises(ValueError):
+                run_scenario({"v1":self.build},[{"load":"v1"},{"expect":{"ready":True}}],
+                             self.root/"invalid-report",viewport=viewport,touch=touch)
+        self.assertFalse((self.root/"invalid-report").exists())
+
     def test_refuses_report_inside_served_build(self):
         with self.assertRaises(ValueError):
             run_scenario({"v1": self.build}, [{"load":"v1"}], self.build/"report")
@@ -157,6 +165,44 @@ class BrowserTests(unittest.TestCase):
         build=self._lifecycle_fixture("window.open('/popup.html')","console.warn('synthetic benign warning');window.close()")
         report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}}],self.root/"benign",BROWSER)
         self.assertTrue(report["passed"],report)
+
+    def test_large_viewport_uses_actual_bounds(self):
+        folder=self.root/"large"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<style>button{position:absolute;left:1050px;top:450px;width:100px;height:80px}</style>'
+            '<button onclick="window.clicked=true">Collect</button>'
+            '<script>window.__releaseGuard={snapshot:()=>({width:innerWidth,height:innerHeight,clicked:!!window.clicked}),'
+            'targets:()=>{const r=document.querySelector("button").getBoundingClientRect();return {add:[r.x+r.width/2,r.y+r.height/2]}}}</script>')
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"width":1280,"height":720}},{"click":"add"},{"expect":{"clicked":True}}],
+                       self.root/"large-result",BROWSER,viewport=(1280,720))
+        self.assertTrue(r["passed"],r)
+        self.assertEqual(r["viewport"],{"width":1280,"height":720})
+        self.assertEqual(r["input"],"mouse")
+
+    def test_touch_mode_dispatches_real_touch_pointer(self):
+        folder=self.root/"touch"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<button style="width:100px;height:80px" onpointerdown="window.kind=event.pointerType">Action</button>'
+            '<script>window.__releaseGuard={snapshot:()=>({width:innerWidth,height:innerHeight,kind:window.kind||""}),'
+            'targets:()=>{const r=document.querySelector("button").getBoundingClientRect();return {act:[r.x+r.width/2,r.y+r.height/2]}}}</script>')
+        for touch,kind in ((True,"touch"),(False,"mouse")):
+            r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"width":390,"height":844}},{"click":"act"},{"expect":{"kind":kind}}],
+                           self.root/("result-"+kind),BROWSER,viewport=(390,844),touch=touch)
+            self.assertTrue(r["passed"],r)
+            self.assertEqual(r["input"],kind)
+
+    def test_out_of_small_viewport_target_is_rejected(self):
+        folder=self.root/"small"
+        folder.mkdir()
+        (folder/"index.html").write_text(
+            '<script>window.__releaseGuard={snapshot:()=>({ready:true}),targets:()=>({outside:[500,100]})}</script>')
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"ready":True}},{"click":"outside"},{"expect":{"ready":True}}],
+                       self.root/"outside",BROWSER,viewport=(390,844))
+        self.assertFalse(r["passed"],r)
+        self.assertIn("Missing or invalid target",r["error"])
 
     def test_missing_adapter_fails(self):
         r=run_scenario({"v1":self._fixture(1,marker=False)},[{"load":"v1"},{"expect":{"version":1}}],self.root/"missing",BROWSER,timeout_ms=1500)

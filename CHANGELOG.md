@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Add validated custom viewport sizes, Chromium touchscreen input, input/viewport report metadata and bounds checks.
+- Fix root-viewport letterbox offsets in the reusable Godot adapter using the final viewport transform; a small edge-button fixture verifies three landscape viewport sizes with touch.
 - Provide a reusable QA-only GDScript adapter with read-only snapshots and targets derived from live Controls, a full consumer fixture with moved button positions, and an independently checked production-like export with the test feature absent.
 - Include integration instructions and a consumer CI template; full consumer export validation runs in official Linux CI.
 - Add an installable development wheel and the `godot-release-guard` command, without publishing to PyPI.

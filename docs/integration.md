@@ -25,9 +25,9 @@ func _exit_tree() -> void:
 
 This example assumes existing `coins`, `release_number` and `CollectButton` in your game. See the [complete runnable consumer fixture](../examples/consumer/game/Main.gd) for a minimal implementation.
 
-The adapter uses the named visible Control's actual center transformed into its root viewport, then the Web canvas's CSS rectangle. It does not press buttons from inside the engine; the runner uses browser input. Hidden, detached, zero-size and off-viewport controls are omitted. A visible disabled Control may intentionally be returned so a scenario can assert that clicking it has no effect.
+The adapter uses the named visible Control's actual center transformed into its root viewport, then the viewport's final transform (including stretch and letterbox offsets) and the Web canvas's CSS rectangle. It does not press buttons from inside the engine; the runner uses browser input. Hidden, detached, zero-size and off-viewport controls are omitted. A visible disabled Control may intentionally be returned so a scenario can assert that clicking it has no effect.
 
-The tested contract is one canvas, a root-window Control UI and an unrotated/uncropped Web canvas. SubViewport, custom canvas CSS transforms, letterbox cases, physical mobile devices and arbitrary UI frameworks are not certified by this example. For a different layout, supply your own documented adapter.
+The tested contract is one canvas, a root-window Control UI and an unrotated/uncropped Web canvas. The reference fixture is tested locally at 960×540 with mouse and 568×320, 844×390 and 1024×768 with emulated touch, including edge buttons with Godot letterboxing; official CI repeats these checks. SubViewport, custom canvas CSS transforms, physical mobile devices and arbitrary UI frameworks are not certified by this example. For a different layout, supply your own documented adapter.
 
 ## 2. Export two QA releases
 
@@ -57,6 +57,8 @@ Install the runner from a reviewed repository checkout (`python -m pip install .
 
 ```bash
 godot-release-guard --scenario qa/scenario.json --output reports/web-release
+# Optional independent run on a different viewport with Chromium touch:
+godot-release-guard --scenario qa/scenario.json --output reports/web-wide-touch --viewport 844x390 --touch
 ```
 
 The runner returns a failing exit status on an assertion, error, missing adapter or blocked request. Retain reports privately; they can contain synthetic game state and screenshots.

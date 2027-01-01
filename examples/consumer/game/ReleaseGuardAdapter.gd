@@ -88,7 +88,14 @@ func _targets_json(args: Array) -> void:
         if rect.size.x <= 0 or rect.size.y <= 0:
             continue
         var center: Vector2 = control.get_global_transform_with_canvas() * (control.size * 0.5)
-        var uv: Vector2 = (center - rect.position) / rect.size
+        if not rect.has_point(center):
+            continue
+        # Root viewport's final transform includes window stretch and letterbox offsets.
+        var window_size := Vector2(control.get_window().size)
+        if window_size.x <= 0 or window_size.y <= 0:
+            continue
+        var output_center: Vector2 = control.get_viewport().get_final_transform() * center
+        var uv: Vector2 = output_center / window_size
         if uv.x >= 0 and uv.x < 1 and uv.y >= 0 and uv.y < 1:
             points[key] = [uv.x, uv.y]
     args[0].json = JSON.stringify(points)

@@ -49,7 +49,7 @@ def main():
                 if not page.evaluate(probe):
                     raise RuntimeError("QA bridge exposed in production-like export")
                 # Actual synthetic v2 button position, intentionally NOT obtained through QA.
-                page.mouse.click(720,250)
+                page.mouse.click(896,234)
                 deadline = time.monotonic() + 5
                 while page.evaluate("localStorage.getItem('release-guard-consumer-synthetic-coins')") != "1":
                     if time.monotonic() > deadline:
