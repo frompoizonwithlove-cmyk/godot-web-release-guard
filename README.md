@@ -1,2 +1,113 @@
-# godot-web-release-guard
-Automated release regression testing for Godot Web games. Verify save-data migrations, profile isolation, browser restart recovery and runtime stability with reproducible QA reports.
+<div align="center">
+
+<img src="docs/banner.svg" width="100%" alt="Godot Web Release Guard — test the release, not just the scene">
+
+**Catch browser-only regressions before shipping a Godot game.**
+
+[Quick start](#quick-start) · [Godot demo](#godot-demo) · [QA adapter](#qa-adapter) · [Verification](docs/verification.md) · [Roadmap](ROADMAP.md)
+
+</div>
+
+## Why Release Guard?
+
+A game might pass engine-level unit tests, yet lose progress after a browser restart or web update. Release Guard runs a small, repeatable release scenario against **real local web builds** in Chromium. It checks state before and after restart or migration, collects browser errors, blocks unexpected external requests, and produces evidence you can inspect.
+
+This is an independent community project, not affiliated with or endorsed by Godot Engine or OpenAI. It complements in-engine testing tools like GUT and GdUnit4; it does not replace them.
+
+| Check | What the runner does |
+|---|---|
+| Release migration | Serves version A and B at the same origin; keeps the same isolated browser profile |
+| Profile isolation | Drives your QA adapter and compares literal expected states |
+| Restart recovery | Closes and reopens the browser instead of merely refreshing |
+| Runtime regressions | Fails on console errors, missing adapter, blocked external requests, or mismatches |
+| Evidence | Writes JSON, JUnit XML, SHA-256 file manifest, and final/failure screenshot |
+
+## Quick start
+
+Requirements: Python 3.11+ and Chromium. Install the tested Playwright dependency, then run the included harness tests:
+
+```bash
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m unittest discover -s tests -v
+```
+
+By default browser smoke tests are skipped unless you point them at a Chromium binary:
+
+```bash
+export RELEASE_GUARD_BROWSER="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+python -m unittest discover -s tests -v
+```
+
+On PowerShell:
+
+```powershell
+$env:RELEASE_GUARD_BROWSER = python -c "from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()"
+python -m unittest discover -s tests -v
+```
+
+## Godot demo
+
+The example uses deliberately synthetic profiles and a tiny coin counter. It has two save schemas and a QA-only corruption button. The demo is not a game product and uses no personal data.
+
+1. Install Godot 4.8 and matching Web export templates via the editor.
+2. Run `python demo/build_demo.py` to export the two local builds.
+3. Run a regression scenario:
+
+```bash
+python release_guard.py --scenario demo/scenario.json --output reports/migration
+python release_guard.py --scenario demo/scenario-corrupt.json --output reports/corruption
+```
+
+Use a new report directory for each run. Optional `--chromium /path/to/chromium` selects a local browser executable. The same browser profile is used only within a single scenario. Each separate run creates a fresh disposable profile.
+
+The source-only example excludes Godot engine binaries and Web templates. See [verification](docs/verification.md) for what has actually been run in the current development environment and what remains unverified.
+
+<div align="center">
+<img src="docs/evidence/migration.png" alt="Real Godot browser demo after opening version 2 with profile A and two saved coins" width="720">
+<p><em>Actual browser run: version 2 loaded two previously earned demo coins.</em></p>
+</div>
+
+## QA adapter
+
+Expose a small **test-build-only** adapter over actual game controls and state. No production automation bridge is necessary. A minimal shape:
+
+```js
+window.__releaseGuard = {
+  snapshot: () => ({ slot: "A", coins: 2, version: 2 }),
+  targets: () => ({ add: [360, 375], switch: [600, 375] })
+};
+```
+
+The example above is structural; implement it from real state and control positions in your own test build. The runner clicks coordinates in viewport CSS pixels and reads state; it does not write game state through the adapter. JSON scenarios contain only four allowed operations: load a declared build, click a named target, expect literal fields, or restart. No arbitrary JavaScript from scenario files.
+
+```json
+{
+  "builds": {"v1":"build/v1", "v2":"build/v2"},
+  "steps": [
+    {"load":"v1"},
+    {"click":"add"},
+    {"expect":{"coins":1}},
+    {"restart":true},
+    {"expect":{"coins":1}},
+    {"load":"v2"},
+    {"expect":{"coins":1,"version":2}}
+  ]
+}
+```
+
+Specify build paths relative to the scenario, and ensure each directory contains an `index.html`. The output directory must be new and outside the served builds. Exit code 0 = success, 1 = scenario failure, 2 = invalid input/setup error.
+
+## Scope and privacy
+
+- Use local builds you own or are authorized to test. This is a QA runner, **not** a security sandbox for hostile code.
+- New disposable browser profiles; no sign-in, no account integration, no production data, no telemetry.
+- Unanticipated external HTTP(S) requests from the page are blocked by Playwright routing and reported. This is a development check, not a hard network isolation boundary.
+- Reports may contain game-state or console content from *your test build*. Use synthetic data, keep reports private until reviewed, never include credentials or real user saves.
+- Initial validation: Linux Chromium with Godot 4.8. Physical Android, other browsers, Windows and the standard export helper are not yet independently verified; no universal compatibility claim.
+
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please include a minimal synthetic example when reporting a bug. Issues and contributions are welcome; the project is an early independent release.
+
+MIT license for original Release Guard source. Godot Engine and Playwright have their own licenses. Godot is a trademark of the Godot Foundation; the project name is descriptive, not official.

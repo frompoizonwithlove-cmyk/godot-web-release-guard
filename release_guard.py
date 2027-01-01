@@ -1,0 +1,214 @@
+"""Local web-build release regression runner. See README for the QA adapter contract."""
+import argparse
+import hashlib
+import json
+import mimetypes
+import math
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree as ET
+
+
+def resolve_file(root, url):
+    root = Path(root).resolve()
+    rel = unquote(urlsplit(url).path)
+    if "\\" in rel or "\0" in rel or any(part in (".", "..") for part in rel.split("/")):
+        return None
+    parts = rel.lstrip("/").split("/") if rel.strip("/") else ["index.html"]
+    path = root
+    for part in parts:
+        if not part:
+            return None
+        path = path / part
+        if path.is_symlink():
+            return None
+    return path if path.is_file() and path.resolve().is_relative_to(root) else None
+
+
+def manifest(root):
+    root = Path(root)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError(f"Invalid build directory: {root}")
+    result = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_symlink():
+            raise ValueError(f"Symlinks not supported: {p.relative_to(root)}")
+        if p.is_file():
+            with p.open("rb") as f:
+                result[p.relative_to(root).as_posix()] = hashlib.file_digest(f, "sha256").hexdigest()
+    if "index.html" not in result:
+        raise ValueError(f"Missing index.html in {root}")
+    return result
+
+
+def validate_steps(steps, builds):
+    if not isinstance(steps, list) or not steps or len(steps)>200:
+        raise ValueError("Provide 1–200 steps")
+    loaded = False
+    for step in steps:
+        if not isinstance(step,dict) or len(step)!=1:
+            raise ValueError("Each step must have one operation")
+        op, val = next(iter(step.items()))
+        if op == "load" and isinstance(val,str) and val in builds:
+            loaded = True
+        elif op == "click" and loaded and isinstance(val,str) and 0<len(val)<=100:
+            pass
+        elif op == "expect" and loaded and isinstance(val,dict) and val and all(isinstance(k,str) and len(k)<=100 for k in val):
+            pass
+        elif op == "restart" and loaded and val is True:
+            pass
+        else:
+            raise ValueError(f"Invalid operation: {op}")
+
+
+class ReleaseServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self):
+        self.root = None
+        super().__init__(("127.0.0.1",0), Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        path = resolve_file(self.server.root, self.path)
+        if path is None:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(path.stat().st_size))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.end_headers()
+        try:
+            with path.open("rb") as f:
+                while data := f.read(1024*1024):
+                    self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
+    from playwright.sync_api import sync_playwright
+    manifests = {key:manifest(path) for key,path in builds.items()}
+    validate_steps(steps, set(builds))
+    output = Path(output).resolve()
+    if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
+        raise ValueError("Report output must be outside served build directories")
+    output.mkdir(parents=True,exist_ok=False)
+    report = {"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"manifests":manifests}
+    started = time.monotonic()
+    server = ReleaseServer()
+    origin = f"http://127.0.0.1:{server.server_port}"
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with tempfile.TemporaryDirectory(prefix="release-guard-") as profile, sync_playwright() as pw:
+            context = page = None
+            try:
+                def start(build):
+                    nonlocal context,page
+                    if context is not None:
+                        context.close()
+                    server.root = Path(builds[build]).resolve()
+                    context = pw.chromium.launch_persistent_context(profile,executable_path=chromium_path,headless=True,viewport={"width":960,"height":540},service_workers="block")
+                    def route_request(route):
+                        url = route.request.url
+                        if urlsplit(url).scheme in ("data","blob") or urlsplit(url).scheme + "://" + urlsplit(url).netloc == origin:
+                            route.continue_()
+                        else:
+                            # Report origin/path only, never URL query strings.
+                            u=urlsplit(url)
+                            report["blocked_requests"].append(u.scheme+"://"+u.netloc+u.path)
+                            route.abort()
+                    context.route("**/*",route_request)
+                    page = context.pages[0] if context.pages else context.new_page()
+                    page.on("pageerror", lambda exc: report["console_errors"].append(str(exc)))
+                    page.on("console", lambda msg: report["console_errors"].append(msg.text) if msg.type=="error" else None)
+                    page.goto(origin+"/",wait_until="domcontentloaded",timeout=timeout_ms)
+                    try:
+                        page.wait_for_function("() => typeof window.__releaseGuard?.snapshot === 'function' && typeof window.__releaseGuard?.targets === 'function'",timeout=timeout_ms)
+                    except Exception as exc:
+                        raise RuntimeError("QA adapter did not become ready") from exc
+                current = None
+                for index,step in enumerate(steps,1):
+                    op,val = next(iter(step.items()))
+                    record={"n":index,"operation":op,"passed":False}
+                    report["steps"].append(record)
+                    if op=="load":
+                        current=val
+                        start(current)
+                    elif op=="restart":
+                        start(current)
+                    elif op=="click":
+                        coord=page.evaluate("(key) => window.__releaseGuard.targets()[key] ?? null",val)
+                        if not isinstance(coord,list) or len(coord)!=2 or not all(type(v) in (float,int) and math.isfinite(v) for v in coord) or not (0<=coord[0]<960 and 0<=coord[1]<540):
+                            raise RuntimeError(f"Missing or invalid target: {val}")
+                        page.mouse.click(*coord)
+                    elif op=="expect":
+                        try:
+                            page.wait_for_function("(want) => {const actual=window.__releaseGuard.snapshot();return Object.entries(want).every(([k,v])=>Object.hasOwn(actual,k)&&JSON.stringify(actual[k])===JSON.stringify(v));}",arg=val,timeout=timeout_ms)
+                        except Exception as exc:
+                            actual=page.evaluate("() => window.__releaseGuard.snapshot()")
+                            raise RuntimeError(f"State mismatch. Expected {val!r}; actual {actual!r}") from exc
+                    if report["blocked_requests"]:
+                        raise RuntimeError("External request blocked")
+                    if report["console_errors"]:
+                        raise RuntimeError("Browser console or runtime error")
+                    record["passed"]=True
+                page.screenshot(path=str(output/"final.png"))
+                if report["blocked_requests"] or report["console_errors"]:
+                    raise RuntimeError("Browser errors after final action")
+                report["passed"]=True
+            except Exception as exc:
+                report["error"]=str(exc)
+                if page and not page.is_closed():
+                    try:
+                        page.screenshot(path=str(output/"failure.png"),timeout=2000)
+                    except Exception:
+                        pass
+            finally:
+                if context:
+                    context.close()
+    except Exception as exc:
+        report["passed"]=False
+        report["error"]=str(exc)
+    finally:
+        server.shutdown()
+        server.server_close()
+    report["duration_seconds"]=round(time.monotonic()-started,3)
+    (output/"report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    suite=ET.Element("testsuite",name="release-guard",tests="1",failures=str(int(not report["passed"])),time=str(report["duration_seconds"]))
+    case=ET.SubElement(suite,"testcase",name="release scenario")
+    if not report["passed"]:
+        ET.SubElement(case,"failure",message=report["error"] or "Failed").text=report["error"]
+    ET.ElementTree(suite).write(output/"junit.xml",encoding="utf-8",xml_declaration=True)
+    return report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario",required=True,type=Path)
+    parser.add_argument("--output",required=True,type=Path)
+    parser.add_argument("--chromium")
+    args=parser.parse_args()
+    try:
+        data=json.loads(args.scenario.read_text(encoding="utf-8"))
+        builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
+        report=run_scenario(builds,data["steps"],args.output,args.chromium)
+        print("PASS" if report["passed"] else f"FAIL: {report['error']}")
+        return 0 if report["passed"] else 1
+    except Exception as exc:
+        print(f"ERROR: {exc}")
+        return 2
+
+if __name__=="__main__":
+    raise SystemExit(main())
