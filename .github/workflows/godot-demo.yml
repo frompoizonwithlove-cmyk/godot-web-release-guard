@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/godot-demo.yml'
       - 'demo/**'
+      - 'examples/consumer/**'
       - 'release_guard.py'
       - 'requirements.txt'
   workflow_dispatch:
@@ -85,6 +86,12 @@ jobs:
                   raise SystemExit("Native negative control did not reach durable FileAccess state")
               print("PASS:", target, "known-broken migration rejected because saved schema stayed at 1")
           PY
+      - name: Export independent consumer QA and production-like builds
+        run: python examples/consumer/build.py --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+      - name: Verify reusable adapter against moved real Godot buttons
+        run: python release_guard.py --scenario examples/consumer/scenario.json --output reports/consumer
+      - name: Verify production-like build omits the QA bridge
+        run: python examples/consumer/check_production.py
       - name: Preserve synthetic QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -109,5 +116,8 @@ jobs:
             reports/native-negative/report.json
             reports/native-negative/junit.xml
             reports/native-negative/failure.png
+            reports/consumer/report.json
+            reports/consumer/junit.xml
+            reports/consumer/*.png
           if-no-files-found: warn
           retention-days: 7
