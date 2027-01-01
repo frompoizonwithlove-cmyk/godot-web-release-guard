@@ -9,6 +9,11 @@
 Evidence: [migration JSON](evidence/migration.json), [corruption JSON](evidence/corruption.json) and corresponding actual PNGs.
 
 ## How these artifacts were produced
-The local validation used Godot 4.8 PCK exports with a cached matching non-threaded Godot Web release runtime; no engine binaries are included in this repository. The public source helper uses the ordinary full Web export with locally installed matching official templates. That full-template helper has not yet been executed in a clean environment with those templates, and should be checked independently before claiming a supported export workflow.
+The local validation used Godot 4.8 PCK exports with a cached matching non-threaded Godot Web release runtime; no engine binaries are included in this repository. The public source helper uses the ordinary full Web export with locally installed matching official templates. The full-template helper has now been independently executed on a clean Linux GitHub Actions runner. Official Godot distributions were SHA-256 verified before export.
 
-No claim of published CI success, production compatibility, Windows/Android testing, real users, third-party adoption, or security guarantees is made. The JSON evidence contains synthetic steps only and intentionally omits opaque build manifests from the local test environment. New reproductions should generate their own complete manifests.
+## Official export CI (2027-01-01)
+- [Official Web workflow](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53186617079): all three builds exported using official templates; migration and corruption scenarios passed. The deliberately migration-disabled build failed specifically because storage still contained schema 1; the negative-control check passed.
+- [Harness CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53186617094): 9 tests passed, including browser tests.
+- Subsequent local regression suite: 13 tests passed after requiring assertions at persistence boundaries and comparing nested literal values structurally. A synthetic NaN value failed a null expectation; corrupt-save scenario verifies the exact known invalid fixture. The previous PCK-based local environment was used for this additional demo validation.
+
+No claim of production compatibility, Windows/Android testing, real users, third-party adoption, or security guarantees is made. The JSON evidence contains synthetic steps only and intentionally omits opaque build manifests from the local test environment. New reproductions should generate their own complete manifests. Original checked-in screenshots remain historical local evidence; the GitHub workflow artifacts contain the newer synthetic reports.

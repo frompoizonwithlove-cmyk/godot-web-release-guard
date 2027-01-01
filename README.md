@@ -61,7 +61,7 @@ python release_guard.py --scenario demo/scenario-corrupt.json --output reports/c
 
 Use a new report directory for each run. Optional `--chromium /path/to/chromium` selects a local browser executable. The same browser profile is used only within a single scenario. Each separate run creates a fresh disposable profile.
 
-The source-only example excludes Godot engine binaries and Web templates. See [verification](docs/verification.md) for what has actually been run in the current development environment and what remains unverified.
+The source-only example excludes Godot engine binaries and Web templates. [Official-export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53186617079) builds the demo with the official Godot 4.8 distributions and tests normal migration, corrupted-save preservation and a deliberately broken migration. See [verification](docs/verification.md) for exact evidence and limits.
 
 <div align="center">
 <img src="docs/evidence/migration.png" alt="Real Godot browser demo after opening version 2 with profile A and two saved coins" width="720">
@@ -79,7 +79,7 @@ window.__releaseGuard = {
 };
 ```
 
-The example above is structural; implement it from real state and control positions in your own test build. The runner clicks coordinates in viewport CSS pixels and reads state; it does not write game state through the adapter. JSON scenarios contain only four allowed operations: load a declared build, click a named target, expect literal fields, or restart. No arbitrary JavaScript from scenario files.
+The example above is structural; implement it from real state and control positions in your own test build. The runner clicks coordinates in viewport CSS pixels and reads state; it does not write game state through the adapter. JSON scenarios contain only four allowed operations: load a declared build, click a named target, expect literal fields, or restart. No arbitrary JavaScript from scenario files. Every scenario must assert observable state before a build change or restart and must end with an assertion. Literal objects compare by keys, arrays remain ordered, and non-finite numbers are rejected.
 
 ```json
 {
@@ -104,7 +104,7 @@ Specify build paths relative to the scenario, and ensure each directory contains
 - New disposable browser profiles; no sign-in, no account integration, no production data, no telemetry.
 - Unanticipated external HTTP(S) requests from the page are blocked by Playwright routing and reported. This is a development check, not a hard network isolation boundary.
 - Reports may contain game-state or console content from *your test build*. Use synthetic data, keep reports private until reviewed, never include credentials or real user saves.
-- Initial validation: Linux Chromium with Godot 4.8. Physical Android, other browsers, Windows and the standard export helper are not yet independently verified; no universal compatibility claim.
+- Initial validation: Linux Chromium with Godot 4.8. The standard full export helper has passed on a clean Linux CI runner. Physical Android, other browsers and Windows remain unverified; no universal compatibility claim.
 
 ## Contributing
 

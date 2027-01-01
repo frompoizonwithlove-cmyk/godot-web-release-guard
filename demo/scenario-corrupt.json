@@ -19,12 +19,18 @@
       "click": "damage"
     },
     {
+      "expect": {
+        "raw_matches_fixture": true
+      }
+    },
+    {
       "restart": true
     },
     {
       "expect": {
         "corrupt": true,
-        "preserved": true
+        "preserved": true,
+        "raw_matches_fixture": true
       }
     },
     {
@@ -34,7 +40,8 @@
       "expect": {
         "corrupt": true,
         "coins": 0,
-        "preserved": true
+        "preserved": true,
+        "raw_matches_fixture": true
       }
     },
     {
@@ -43,7 +50,8 @@
     {
       "expect": {
         "corrupt": true,
-        "preserved": true
+        "preserved": true,
+        "raw_matches_fixture": true
       }
     }
   ]
