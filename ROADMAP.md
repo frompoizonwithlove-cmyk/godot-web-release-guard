@@ -8,13 +8,13 @@ The project focuses on preventing web-release regressions that can silently affe
 - Native Godot `user://` and localStorage persistence fixtures with known-broken negative controls.
 - Self-contained HTML diagnostics, structured JSON, JUnit, screenshots and build manifests.
 - Source-installable CLI; Windows and Linux runner verification, Linux official Godot export verification.
+- Reusable GitHub Actions integration, with passing and failing consumer fixtures on Windows and Linux.
 - Consumer example with mouse and emulated touch; QA adapter absent in production-like export.
 
 ## Next milestones
 
 | Priority | Feature | Acceptance condition |
 |---|---|---|
-| P0 | Reusable CI action | Clean consumer checkout runs a pass and known failure; failure keeps its inspectable report. |
 | P0 | Migration matrix | Separate fresh browser profiles for multiple earlier save versions; protect unrelated profiles and catch a deliberately broken migration. |
 | P1 | Android release verification (planned) | Two synthetic Godot APKs on a dedicated emulator: preserve progress across update and restart; reject a known-broken migration. Physical devices remain separate validation. |
 | P1 | Native Windows export verification | Reproduce the full official Godot build and persistence matrix on Windows CI. |

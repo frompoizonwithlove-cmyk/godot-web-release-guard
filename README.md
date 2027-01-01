@@ -4,7 +4,7 @@
 
 [![Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml)
 
-[Install](#get-started) · [See a failed report](#inspect-a-failure) · [Integrate a game](docs/integration.md) · [Verification](docs/verification.md)
+[Install](#get-started) · [See a failed report](#inspect-a-failure) · [Integrate a game](docs/integration.md) · [GitHub Actions](docs/github-actions.md) · [Verification](docs/verification.md)
 
 </div>
 
@@ -26,9 +26,9 @@ It is designed for the last mile of a web release: when both versions may work o
 
 This is a real test report from a deliberately broken Godot migration: the new build left the saved schema at 1 instead of migrating it to 2.
 
-<a href="docs/evidence/diagnostic-report.html"><img src="docs/evidence/diagnostic-report.png" width="100%" alt="Actual failed release report showing the schema mismatch, reached steps and diagnostics"></a>
+<a href="docs/evidence/terminal-report.html"><img src="docs/evidence/terminal-report.png" width="100%" alt="Actual failed release report showing the schema mismatch, reached steps and diagnostics"></a>
 
-[Download the example HTML report](docs/evidence/diagnostic-report.html) and open it locally. It contains synthetic test data only and works without JavaScript or remote assets.
+[Download the example HTML report](docs/evidence/terminal-report.html) and open it locally. [Mobile report preview](docs/evidence/terminal-report-mobile.png). This is genuine evidence from the [official Godot negative-control run](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53199808013); synthetic data only, no JavaScript or remote assets.
 
 ## Get started
 
@@ -76,8 +76,9 @@ The runner accepts only declared local builds, named control clicks, literal exp
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53195495230): 27 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
-- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53195495270): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53200838670): 35 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53199808013): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53200838798): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 
 [Detailed verification and boundaries](docs/verification.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)

@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       # Export your QA-only builds before this step.
-      - uses: frompoizonwithlove-cmyk/godot-web-release-guard@<reviewed-commit-sha>
+      - uses: frompoizonwithlove-cmyk/godot-web-release-guard@41f3e53655c273a9c13d161c5184253c4bd48959
         id: guard
         with:
           scenario: tests/web/scenario.json
@@ -29,7 +29,7 @@ jobs:
           if-no-files-found: warn
 ```
 
-Replace the example scenario path and pin the action to the reviewed commit SHA you intend to use. The scenario and declared build directories must be inside the checked-out workspace, and the output must not already exist or be within a served build. Relative build paths are interpreted relative to the scenario file.
+Replace the example scenario path; the example pins a verified action commit. Review any newer commit before changing the pin. The scenario and declared build directories must be inside the checked-out workspace, and the output must not already exist or be within a served build. Relative build paths are interpreted relative to the scenario file.
 
 The action creates a temporary Python environment, installs its source package and Chromium, runs the installed CLI, and propagates its exit code. It writes the report directory as the `report-dir` output and a short verdict to the job summary. The consuming workflow decides whether and where to upload the reports. Review screenshots and test state before distributing them; use only authorized test builds.
 

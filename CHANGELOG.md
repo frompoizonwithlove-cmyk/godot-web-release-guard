@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Provide a reusable GitHub composite action with isolated Python environment, workspace-relative scenario inputs, job summary and preserved failure reports; independently tested on Windows and Linux.
+- Introduce the Terminal report layout with factual step progression and responsive viewport evidence from a real negative Godot migration.
 - Serve deterministic Godot Web MIME types and bodyless HEAD responses; avoid platform registry-dependent WebAssembly and script failures.
 - Expose bounded `--timeout-ms` (100–120000 ms, default 10000) for adapter readiness, named targets, and expected state; wait for a valid target before a single click or touch.
 - Record operation details (asserted field names only) and elapsed milliseconds for reached steps, including failed steps. The QA adapter must still expose only currently actionable coordinates.
