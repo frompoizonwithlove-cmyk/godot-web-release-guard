@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — reliability improvements
+- Verified the official Godot 4.8 Web export workflow on Linux CI with a positive migration and deliberately broken negative-control fixture.
+- Assert persisted schemas, both profiles' saved badge/coin data, and the known synthetic malformed bytes.
+- Require state assertions at transition boundaries and at the end of regression scenarios.
+- Compare nested JSON literals structurally; reject non-finite expected numbers and ensure actual NaN never matches null.
+
 ## 0.1.0 — initial local development candidate, 2027-01-01
 - Implemented local-only HTTP build serving and declarative Chromium scenarios.
 - Added restart/release migration, profile isolation, blocked external request/error detection, and reports.
@@ -7,4 +13,4 @@
 - Detected and corrected a demo migration regression involving JSON numeric types, and handled malformed saves without rewriting the invalid data.
 - Added tests covering expected failures, invalid scenario input, and input/output path separation.
 
-Status: initial independent candidate; wider platform/CI validation pending. Tag/release should follow repository review.
+Status: initial independent candidate; wider platform validation pending. Tag/release should follow repository review.

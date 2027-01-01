@@ -2,6 +2,7 @@ extends Control
 const CONFIG = preload("res://Version.gd")
 const VERSION = CONFIG.NUMBER
 const KEY = "release-guard-synthetic-demo-v1"
+const INVALID_FIXTURE = "{synthetic-invalid"
 var state: Dictionary = {}
 var corrupt := false
 var corrupt_raw := ""
@@ -109,12 +110,15 @@ func build_ui() -> void:
     add_child(damage)
     damage.pressed.connect(func():
         if not corrupt and OS.has_feature("web"):
-            JavaScriptBridge.get_interface("localStorage").setItem(KEY, "{synthetic-invalid")
+            JavaScriptBridge.get_interface("localStorage").setItem(KEY, INVALID_FIXTURE)
+            update_view()
     )
     label("QA-only example • no personal information",Vector2(40,486),880,17)
 
 func update_view() -> void:
     var data = {"slot": state.slot, "coins": state.profiles[state.slot].coins, "version": VERSION, "corrupt": corrupt}
+    if OS.has_feature("web"):
+        data.raw_matches_fixture = str(JavaScriptBridge.get_interface("localStorage").getItem(KEY)) == INVALID_FIXTURE
     if corrupt and OS.has_feature("web"):
         data.preserved = str(JavaScriptBridge.get_interface("localStorage").getItem(KEY)) == corrupt_raw
     if VERSION == 2:

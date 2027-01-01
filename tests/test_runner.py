@@ -31,10 +31,26 @@ class CoreTests(unittest.TestCase):
             manifest(self.build)
 
     def test_validate_only_known_operations(self):
-        validate_steps([{"load": "v1"}, {"click": "add"}, {"expect": {"coins": 1}}, {"restart": True}], {"v1"})
+        validate_steps([{"load": "v1"}, {"click": "add"}, {"expect": {"coins": 1}}, {"restart": True}, {"expect": {"coins": 1}}], {"v1"})
         for value in ([], [{"load": "v3"}], [{"eval": "hello"}], [{"click": ""}], [{"expect": {} }], [{"restart": 1}], [{"load": "v1", "click": "x"}]):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_steps(value, {"v1"})
+
+    def test_regression_requires_assertions_before_transitions_and_end(self):
+        for steps in (
+            [{"load":"v1"}],
+            [{"load":"v1"},{"expect":{"count":0}},{"click":"add"}],
+            [{"load":"v1"},{"click":"add"},{"restart":True},{"expect":{"count":1}}],
+            [{"load":"v1"},{"load":"v2"},{"expect":{"count":0}}],
+            [{"load":"v1"},{"expect":{"count":0}},{"restart":True}],
+        ):
+            with self.subTest(steps=steps), self.assertRaises(ValueError):
+                validate_steps(steps, {"v1","v2"})
+
+    def test_rejects_nonfinite_expected_json(self):
+        for invalid in (float("nan"),float("inf"),-float("inf")):
+            with self.subTest(value=invalid), self.assertRaises(ValueError):
+                validate_steps([{"load":"v1"},{"expect":{"nested":[invalid]}}], {"v1"})
 
     def test_refuses_report_inside_served_build(self):
         with self.assertRaises(ValueError):
@@ -80,6 +96,25 @@ class BrowserTests(unittest.TestCase):
         r=run_scenario({"v1":self._fixture(1,external=True)},[{"load":"v1"},{"expect":{"version":1}}],self.root/"external",BROWSER)
         self.assertFalse(r["passed"])
         self.assertTrue(r["blocked_requests"])
+
+    def test_structural_object_order_is_irrelevant(self):
+        folder=self.root/"nested"
+        folder.mkdir()
+        (folder/"index.html").write_text("<script>window.__releaseGuard={snapshot:()=>({nested:{b:2,a:1},list:[1,2],number:1}),targets:()=>({})}</script>")
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"nested":{"a":1,"b":2},"list":[1,2],"number":1}}],self.root/"nested-ok",BROWSER,timeout_ms=1500)
+        self.assertTrue(r["passed"], r)
+        for i,expected in enumerate(({"list":[2,1]},{"number":"1"},{"nested":{"a":1}})):
+            r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":expected}],self.root/f"mismatch-{i}",BROWSER,timeout_ms=1500)
+            self.assertFalse(r["passed"])
+            self.assertIn("State mismatch",r["error"])
+
+    def test_runtime_nan_is_not_json_null(self):
+        folder=self.root/"invalid-value"
+        folder.mkdir()
+        (folder/"index.html").write_text("<script>window.__releaseGuard={snapshot:()=>({value:NaN}),targets:()=>({})}</script>")
+        r=run_scenario({"v1":folder},[{"load":"v1"},{"expect":{"value":None}}],self.root/"nan",BROWSER,timeout_ms=1500)
+        self.assertFalse(r["passed"])
+        self.assertIn("State mismatch",r["error"])
 
     def test_missing_adapter_fails(self):
         r=run_scenario({"v1":self._fixture(1,marker=False)},[{"load":"v1"},{"expect":{"version":1}}],self.root/"missing",BROWSER,timeout_ms=1500)

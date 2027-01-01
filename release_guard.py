@@ -49,20 +49,29 @@ def validate_steps(steps, builds):
     if not isinstance(steps, list) or not steps or len(steps)>200:
         raise ValueError("Provide 1–200 steps")
     loaded = False
+    needs_assertion = False
     for step in steps:
         if not isinstance(step,dict) or len(step)!=1:
             raise ValueError("Each step must have one operation")
         op, val = next(iter(step.items()))
         if op == "load" and isinstance(val,str) and val in builds:
+            if needs_assertion:
+                raise ValueError("Assert the current state before switching builds")
             loaded = True
+            needs_assertion = True
         elif op == "click" and loaded and isinstance(val,str) and 0<len(val)<=100:
-            pass
+            needs_assertion = True
         elif op == "expect" and loaded and isinstance(val,dict) and val and all(isinstance(k,str) and len(k)<=100 for k in val):
-            pass
+            json.dumps(val, allow_nan=False)
+            needs_assertion = False
         elif op == "restart" and loaded and val is True:
-            pass
+            if needs_assertion:
+                raise ValueError("Assert the current state before restarting")
+            needs_assertion = True
         else:
             raise ValueError(f"Invalid operation: {op}")
+    if needs_assertion:
+        raise ValueError("A regression scenario must finish with an assertion")
 
 
 class ReleaseServer(ThreadingHTTPServer):
@@ -155,7 +164,22 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000):
                         page.mouse.click(*coord)
                     elif op=="expect":
                         try:
-                            page.wait_for_function("(want) => {const actual=window.__releaseGuard.snapshot();return Object.entries(want).every(([k,v])=>Object.hasOwn(actual,k)&&JSON.stringify(actual[k])===JSON.stringify(v));}",arg=val,timeout=timeout_ms)
+                            predicate = """(want) => {
+                                const equal = (actual, expected) => {
+                                    if (actual === expected) return true;
+                                    if (actual === null || expected === null || typeof actual !== "object" || typeof expected !== "object") return false;
+                                    if (Array.isArray(actual) || Array.isArray(expected)) return Array.isArray(actual) && Array.isArray(expected) && actual.length === expected.length && expected.every((v,i)=>Object.hasOwn(actual,i)&&equal(actual[i],v));
+                                    const keys = Object.keys(expected);
+                                    return Object.keys(actual).length === keys.length && keys.every(k=>Object.hasOwn(actual,k)&&equal(actual[k],expected[k]));
+                                };
+                                const actual=window.__releaseGuard.snapshot();
+                                return actual !== null && typeof actual === "object" && Object.entries(want).every(([k,v])=>Object.hasOwn(actual,k)&&equal(actual[k],v));
+                            }"""
+                            deadline = time.monotonic() + timeout_ms / 1000
+                            while not page.evaluate(predicate, val):
+                                if time.monotonic() >= deadline:
+                                    raise TimeoutError("Expected state not reached")
+                                page.wait_for_timeout(50)
                         except Exception as exc:
                             actual=page.evaluate("() => window.__releaseGuard.snapshot()")
                             raise RuntimeError(f"State mismatch. Expected {val!r}; actual {actual!r}") from exc
