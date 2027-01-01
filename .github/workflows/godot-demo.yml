@@ -1,0 +1,92 @@
+name: Official Godot Web export
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/godot-demo.yml'
+      - 'demo/**'
+      - 'release_guard.py'
+      - 'requirements.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  godot-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and verify official Godot 4.8 distributions
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl --fail --location --retry 2 --max-time 480 -o godot.zip "$base/Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 2 --max-time 480 -o templates.tpz "$base/Godot_v4.8-stable_export_templates.tpz"
+          printf '%s\n' 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip' 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz' | sha256sum -c -
+          unzip -q godot.zip
+          chmod +x Godot_v4.8-stable_linux.x86_64
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          target = Path.home() / ".local/share/godot/export_templates/4.8.stable"
+          target.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile("templates.tpz") as archive:
+              names = [name for name in archive.namelist()
+                       if name.startswith("templates/web") and name.endswith(".zip")]
+              if not names:
+                  raise SystemExit("No official Web templates found")
+              for name in names:
+                  (target / Path(name).name).write_bytes(archive.read(name))
+              if "templates/version.txt" in archive.namelist():
+                  (target / "version.txt").write_bytes(archive.read("templates/version.txt"))
+          print("Installed Web templates:", ", ".join(sorted(p.name for p in target.iterdir())))
+          PY
+      - name: Install browser dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Export both synthetic Godot game versions
+        run: python demo/build_demo.py --godot "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" --include-regression-fixture
+      - name: Verify release migration and profile isolation
+        run: python release_guard.py --scenario demo/scenario.json --output reports/migration
+      - name: Verify corrupt-save preservation after browser restart
+        run: python release_guard.py --scenario demo/scenario-corrupt.json --output reports/corruption
+      - name: Prove a deliberately broken migration fails
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          scenario = json.loads(Path("demo/scenario.json").read_text())
+          scenario["builds"]["v2"] = "build/v2-broken"
+          negative = Path("demo/scenario-negative-ci.json")
+          negative.write_text(json.dumps(scenario))
+          result = subprocess.run([sys.executable, "release_guard.py", "--scenario", str(negative), "--output", "reports/negative"], check=False)
+          report = json.loads(Path("reports/negative/report.json").read_text())
+          error = report.get("error", "")
+          if result.returncode != 1 or report["passed"] or "State mismatch" not in error or "saved_schema': 1" not in error:
+              raise SystemExit("Negative-control failure was not the expected persistence regression")
+          print("PASS: known-broken migration rejected because saved schema stayed at 1")
+          PY
+      - name: Preserve synthetic QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-web-demo-reports
+          path: |
+            reports/migration/report.json
+            reports/migration/junit.xml
+            reports/migration/*.png
+            reports/corruption/report.json
+            reports/corruption/junit.xml
+            reports/corruption/*.png
+            reports/negative/report.json
+            reports/negative/junit.xml
+            reports/negative/failure.png
+          if-no-files-found: warn
+          retention-days: 7
