@@ -37,4 +37,6 @@ Linux installs Chromium system dependencies by default; on a preconfigured Linux
 
 The action now supports `strict-migration: "true"` with reviewed revisions containing that input. Use it with [strict migration scenarios](strict-migration.md) that assert distinct build identities and version after each load/restart. The pinned revision above includes this verified input; enable it only for multi-build scenarios with the required version expectations.
 
+For reviewed revisions containing the `suite` input, replace `scenario` with `suite: tests/web/suite.json`. Exactly one input is required. The matrix preserves per-case reports and the job summary includes case counts. Set `strict_migration` within each case; the global `strict-migration` Action option is reserved for a single scenario. See [matrix usage](usage.md#release-matrix).
+
 The repository includes an action consumer workflow with passing and deliberately broken synthetic migrations that verifies the exact failure and retained report evidence on both operating systems.

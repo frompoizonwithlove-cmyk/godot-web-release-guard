@@ -48,12 +48,22 @@ jobs:
           output: action-consumer/reports/fail
           timeout-ms: "1500"
           strict-migration: "true"
+      - name: Run a matrix with one intentional failure
+        uses: ./
+        id: suite
+        continue-on-error: true
+        with:
+          suite: action-consumer/suite.json
+          output: action-consumer/reports/suite
+          timeout-ms: "2000"
       - name: Verify the action's exact result and failure evidence
         if: always()
         shell: python
         env:
           GOOD: ${{ steps.good.outcome }}
           BAD: ${{ steps.bad.outcome }}
+          SUITE: ${{ steps.suite.outcome }}
+          SUITE_DIR: ${{ steps.suite.outputs.report-dir }}
           GOOD_DIR: ${{ steps.good.outputs.report-dir }}
           BAD_DIR: ${{ steps.bad.outputs.report-dir }}
         run: |
@@ -61,6 +71,7 @@ jobs:
           from pathlib import Path
           assert os.environ["GOOD"] == "success", os.environ["GOOD"]
           assert os.environ["BAD"] == "failure", os.environ["BAD"]
+          assert os.environ["SUITE"] == "failure", os.environ["SUITE"]
           good = Path(os.environ["GOOD_DIR"])
           bad = Path(os.environ["BAD_DIR"])
           assert good.resolve() == Path("action-consumer/reports/pass").resolve()
@@ -75,7 +86,17 @@ jobs:
           for directory in (good,bad):
               assert (directory / "report.html").is_file()
               assert (directory / "junit.xml").is_file()
+          matrix = Path(os.environ["SUITE_DIR"])
+          assert matrix.resolve() == Path("action-consumer/reports/suite").resolve()
+          summary = json.loads((matrix / "report.json").read_text())
+          assert summary["counts"] == {"pass":1,"fail":1,"error":0}
+          assert [item["status"] for item in summary["cases"]] == ["fail","pass"]
+          for item in summary["cases"]:
+              directory = matrix / item["report_dir"]
+              assert (directory / "report.html").is_file() and (directory / "junit.xml").is_file()
+          assert (matrix / "report.html").is_file() and (matrix / "junit.xml").is_file()
           print("PASS: real action passed good update, failed broken update and kept both reports")
+          print("PASS: action matrix rejected the known-broken case and still passed the healthy case")
       - name: Preserve reports from both outcomes
         if: always()
         uses: actions/upload-artifact@v4

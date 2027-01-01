@@ -46,3 +46,41 @@ class CIActionTests(unittest.TestCase):
     def test_invalid_boolean_rejected(self):
         with self.assertRaises(ValueError):
             prepare(dict(self.env, RG_TOUCH="maybe"))
+
+    def test_prepare_suite_and_validate_paths(self):
+        manifest = self.root / "fixture" / "suite.json"
+        manifest.write_text(json.dumps({"cases":[{"id":"one","scenario":"scenario.json"}]}))
+        env = dict(self.env, RG_SCENARIO="", RG_SUITE="fixture/suite.json")
+        _, _, cli, _ = prepare(env)
+        self.assertEqual(cli[:2],["--suite",str(manifest)])
+        self.assertNotIn("--scenario",cli)
+        with self.assertRaises(ValueError):
+            prepare(dict(env, RG_SCENARIO="fixture/scenario.json"))
+        with self.assertRaises(ValueError):
+            prepare(dict(env, RG_STRICT="true"))
+        manifest.write_text(json.dumps({"cases":[{"id":"one","scenario":"../outside.json"}]}))
+        (self.root/"outside.json").write_text(json.dumps({"builds":{"v1":"fixture/build"}}))
+        with self.assertRaises(ValueError):
+            prepare(env)
+        manifest.write_text(json.dumps({"cases":[{"id":"one","scenario":"scenario.json"}]}))
+        (self.root/"fixture"/"scenario.json").write_text(json.dumps({"builds":{"v1":"../.git"}}))
+        with self.assertRaises(ValueError):
+            prepare(env)
+
+    def test_suite_summary_reports_complete_case_verdict(self):
+        from tools.ci_action import summary_text
+        report = {"suite_schema":1,"passed":False,"counts":{"pass":4,"fail":1,"error":1},"cases":[{}]*6}
+        result = summary_text(report, 2)
+        self.assertIn("4 / 6",result)
+        self.assertIn("1 failed",result)
+        self.assertIn("1 setup errors",result)
+        self.assertIn("FAIL",result)
+
+    def test_refuse_non_object_scenario_or_suite(self):
+        manifest = self.root / "fixture" / "suite.json"
+        manifest.write_text("[]")
+        with self.assertRaises(ValueError):
+            prepare(dict(self.env, RG_SCENARIO="", RG_SUITE="fixture/suite.json"))
+        (self.root/"fixture"/"scenario.json").write_text("[]")
+        with self.assertRaises(ValueError):
+            prepare(self.env)

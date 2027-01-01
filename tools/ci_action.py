@@ -27,31 +27,68 @@ def boolean(value, label):
     return value == "true"
 
 
-def prepare(env):
-    root = Path(env["GITHUB_WORKSPACE"]).resolve()
-    scenario = child_path(root, env["RG_SCENARIO"], "scenario")
-    output = child_path(root, env["RG_OUTPUT"], "output")
-    if output.exists():
-        raise ValueError("Output must be a new directory")
+def validate_builds(root, scenario, output, scope=None):
     data = json.loads(scenario.read_text(encoding="utf-8"))
-    builds = data.get("builds")
+    builds = data.get("builds") if isinstance(data,dict) else None
     if not isinstance(builds, dict) or not builds:
         raise ValueError("Scenario must declare build directories")
     for value in builds.values():
         build = child_path(root, value, "build", scenario.parent)
+        if scope is not None and (build == scope or not build.is_relative_to(scope)):
+            raise ValueError("Suite build must be inside the suite directory")
         if not build.is_dir() or output.is_relative_to(build):
             raise ValueError("Build directories must exist; report must be outside every build")
-    touch = boolean(env["RG_TOUCH"], "touch")
+
+
+def prepare(env):
+    root = Path(env["GITHUB_WORKSPACE"]).resolve()
+    scenario_value, suite_value = env.get("RG_SCENARIO", ""), env.get("RG_SUITE", "")
+    if bool(scenario_value) == bool(suite_value):
+        raise ValueError("Provide exactly one scenario or suite")
+    output = child_path(root, env["RG_OUTPUT"], "output")
+    if output.exists():
+        raise ValueError("Output must be a new directory")
     strict = boolean(env.get("RG_STRICT", "false"), "strict-migration")
+    if suite_value:
+        if strict:
+            raise ValueError("Set strict_migration per suite case")
+        suite = child_path(root, suite_value, "suite")
+        data = json.loads(suite.read_text(encoding="utf-8"))
+        cases = data.get("cases") if isinstance(data,dict) else None
+        if not isinstance(cases, list) or not 1 <= len(cases) <= 32:
+            raise ValueError("Suite must contain 1–32 cases")
+        for case in cases:
+            if not isinstance(case, dict):
+                raise ValueError("Suite case must be an object")
+            scenario = child_path(root, case.get("scenario"), "scenario", suite.parent)
+            if scenario == suite.parent or not scenario.is_relative_to(suite.parent):
+                raise ValueError("Suite scenario must be inside the suite directory")
+            validate_builds(root, scenario, output, suite.parent)
+        cli = ["--suite", str(suite)]
+    else:
+        scenario = child_path(root, scenario_value, "scenario")
+        validate_builds(root, scenario, output)
+        cli = ["--scenario", str(scenario)]
+    touch = boolean(env["RG_TOUCH"], "touch")
     linux_deps = boolean(env["RG_LINUX_DEPS"], "install-linux-deps")
-    cli = ["--scenario", str(scenario), "--output", str(output),
-           "--viewport", env["RG_VIEWPORT"], "--timeout-ms", env["RG_TIMEOUT"],
-           "--settle-ms", env["RG_SETTLE"]]
+    cli += ["--output", str(output), "--viewport", env["RG_VIEWPORT"],
+            "--timeout-ms", env["RG_TIMEOUT"], "--settle-ms", env["RG_SETTLE"]]
     if touch:
         cli.append("--touch")
     if strict:
         cli.append("--strict-migration")
     return root, output, cli, linux_deps
+
+
+def summary_text(report, returncode):
+    status = "PASS" if returncode == 0 and report["passed"] else "FAIL"
+    if report.get("suite_schema") == 1:
+        counts = report["counts"]
+        verdict = f"Cases passed: {counts['pass']} / {len(report['cases'])} · {counts['fail']} failed · {counts['error']} setup errors"
+    else:
+        passed = sum(bool(step["passed"]) for step in report["steps"])
+        verdict = f"Steps passed: {passed} / {report['planned_steps']}"
+    return f"### Godot Web Release Guard — {status}\n\n{verdict}\n\nInspect the report directory for the HTML, JSON and JUnit evidence."
 
 
 def append_output(path, line):
@@ -79,12 +116,7 @@ def main():
         report_file = output / "report.json"
         if report_file.is_file():
             report = json.loads(report_file.read_text(encoding="utf-8"))
-            passed = sum(bool(step["passed"]) for step in report["steps"])
-            status = "PASS" if result.returncode == 0 and report["passed"] else "FAIL"
-            append_output(env.get("GITHUB_STEP_SUMMARY"),
-                          f"### Godot Web Release Guard — {status}\n\n"
-                          f"Steps passed: {passed} / {report['planned_steps']}\n\n"
-                          "Inspect the report directory for the HTML, JSON and JUnit evidence.")
+            append_output(env.get("GITHUB_STEP_SUMMARY"), summary_text(report, result.returncode))
         else:
             append_output(env.get("GITHUB_STEP_SUMMARY"), "### Godot Web Release Guard — no report produced")
         return result.returncode

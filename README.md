@@ -64,7 +64,7 @@ python examples/consumer/build.py
 godot-release-guard --suite release-suite.example.json --output reports/matrix
 ```
 
-Each named case gets a fresh disposable browser profile. A failed case does not prevent subsequent cases from running. The summary links the HTML evidence from each case. See [matrix usage](docs/usage.md#release-matrix). Cross-platform Android validation is still planned.
+The matrix is also available as a reusable GitHub Action input. Each named case gets a fresh disposable browser profile. A failed case does not prevent subsequent cases from running. The summary links the HTML evidence from each case. See [matrix usage](docs/usage.md#release-matrix). Cross-platform Android validation is still planned.
 
 ## Integrate your game
 
@@ -91,8 +91,8 @@ The runner accepts only declared local builds, named control clicks, literal and
 
 ## Verified, not assumed
 
-- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53209837394): 53 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
-- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53209837389): nine Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
+- [Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284970): 53 tests, no skips, Windows/Python 3.12 and Linux/Python 3.11; independently installed CLI smoke test.
+- [Official Godot export CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284840): eleven Linux Godot 4.8 builds, normal and deliberately broken migrations, native persistence, and consumer QA checks.
 - [Reusable action consumer CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53209837353): Windows and Linux checked both a passing update and a deliberate failure, retaining both reports.
 - Chromium mouse and emulated touch at 568×320, 844×390 and 1024×768 in the consumer example; physical device and cross-browser compatibility are not established.
 

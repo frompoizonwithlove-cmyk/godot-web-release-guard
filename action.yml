@@ -3,7 +3,12 @@ description: Verify local Godot Web releases, restart persistence and save migra
 inputs:
   scenario:
     description: Relative path to a local scenario JSON in the checked-out workspace
-    required: true
+    required: false
+    default: ""
+  suite:
+    description: Relative path to a local release matrix manifest (instead of scenario)
+    required: false
+    default: ""
   output:
     description: New report directory relative to the workspace
     default: reports/release-guard
@@ -39,6 +44,7 @@ runs:
       shell: python
       env:
         RG_SCENARIO: ${{ inputs.scenario }}
+        RG_SUITE: ${{ inputs.suite }}
         RG_OUTPUT: ${{ inputs.output }}
         RG_VIEWPORT: ${{ inputs.viewport }}
         RG_TOUCH: ${{ inputs.touch }}
