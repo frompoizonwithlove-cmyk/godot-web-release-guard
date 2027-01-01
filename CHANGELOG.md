@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Extend the official Godot fixture matrix to verify corrupt synthetic saves remain unchanged during an upgrade and restart in both localStorage and native FileAccess; add isolated known-broken reset controls.
 - Add an ordered release matrix (`--suite`) with independently isolated browser profiles, per-case strict migration, continued execution after a failure, aggregate HTML/JSON/JUnit evidence, and a single exit verdict.
 - Add a standalone `--doctor` environment check with a real synthetic browser restart, optional report, and exit 2 for setup problems; expose strict migration as an opt-in composite action input.
 - Add opt-in strict migration and stable expectations, require distinct build identity checks, validate safe integer IDs and duplicate JSON keys; verified three real Godot reopen scenarios before new actions.

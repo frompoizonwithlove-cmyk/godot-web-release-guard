@@ -1,0 +1,98 @@
+{
+  "builds": {
+    "v1": "build/v1",
+    "v2": "build/v2"
+  },
+  "steps": [
+    {
+      "load": "v1"
+    },
+    {
+      "expect": {
+        "version": 1,
+        "slot": "A",
+        "coins": 0,
+        "corrupt": false
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "version": 1,
+        "coins": 1
+      }
+    },
+    {
+      "click": "damage"
+    },
+    {
+      "expect": {
+        "version": 1,
+        "raw_matches_fixture": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "version": 1,
+        "slot": "A",
+        "coins": 0,
+        "corrupt": true,
+        "preserved": true,
+        "raw_matches_fixture": true
+      }
+    },
+    {
+      "load": "v2"
+    },
+    {
+      "expect_stable": {
+        "fields": {
+          "version": 2,
+          "slot": "A",
+          "coins": 0,
+          "corrupt": true,
+          "preserved": true,
+          "raw_matches_fixture": true
+        },
+        "ms": 500
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "version": 2,
+        "slot": "A",
+        "coins": 0,
+        "corrupt": true,
+        "preserved": true,
+        "raw_matches_fixture": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect_stable": {
+        "fields": {
+          "version": 2,
+          "slot": "A",
+          "coins": 0,
+          "corrupt": true,
+          "preserved": true,
+          "raw_matches_fixture": true
+        },
+        "ms": 500
+      }
+    }
+  ]
+}

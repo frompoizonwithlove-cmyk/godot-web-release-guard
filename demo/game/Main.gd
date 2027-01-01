@@ -100,6 +100,10 @@ func load_saved() -> void:
     var result := parser.parse(str(raw))
     var parsed = parser.data
     if result != OK or not valid(parsed):
+        # Deliberately broken synthetic QA export only: simulate an update overwriting invalid bytes.
+        if CONFIG.RESET_CORRUPT_FOR_TEST:
+            persist()
+            return
         corrupt = true
         corrupt_raw = str(raw)
         return
