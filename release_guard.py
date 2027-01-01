@@ -193,7 +193,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                     state["primary"] = page
                     for p in context.pages:
                         track_page(p)
-                    page.goto(origin+"/",wait_until="domcontentloaded",timeout=max(10000,timeout_ms))
+                    page.goto(origin+"/",wait_until="domcontentloaded",timeout=max(30000,timeout_ms))
                     try:
                         page.wait_for_function("() => typeof window.__releaseGuard?.snapshot === 'function' && typeof window.__releaseGuard?.targets === 'function'",timeout=timeout_ms)
                     except Exception as exc:
