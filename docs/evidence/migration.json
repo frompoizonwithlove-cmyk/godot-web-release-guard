@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "steps": [
+    {
+      "n": 1,
+      "operation": "load",
+      "passed": true
+    },
+    {
+      "n": 2,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 3,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 4,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 5,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 6,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 7,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 8,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 9,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 10,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 11,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 12,
+      "operation": "restart",
+      "passed": true
+    },
+    {
+      "n": 13,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 14,
+      "operation": "load",
+      "passed": true
+    },
+    {
+      "n": 15,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 16,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 17,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 18,
+      "operation": "restart",
+      "passed": true
+    },
+    {
+      "n": 19,
+      "operation": "expect",
+      "passed": true
+    },
+    {
+      "n": 20,
+      "operation": "click",
+      "passed": true
+    },
+    {
+      "n": 21,
+      "operation": "expect",
+      "passed": true
+    }
+  ],
+  "error": null,
+  "blocked_requests": [],
+  "console_errors": [],
+  "duration_seconds": 8.299,
+  "environment": {
+    "godot": "4.8.stable.official.6b1d9928d",
+    "browser": "Chromium headless",
+    "platform": "Linux",
+    "viewport": "960x540"
+  }
+}

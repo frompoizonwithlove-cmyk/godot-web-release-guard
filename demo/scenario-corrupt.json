@@ -1,0 +1,50 @@
+{
+  "builds": {
+    "v1": "build/v1",
+    "v2": "build/v2"
+  },
+  "steps": [
+    {
+      "load": "v1"
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "coins": 1
+      }
+    },
+    {
+      "click": "damage"
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "preserved": true
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "coins": 0,
+        "preserved": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "corrupt": true,
+        "preserved": true
+      }
+    }
+  ]
+}
