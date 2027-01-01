@@ -1,0 +1,184 @@
+{
+  "builds": {
+    "v1": "build/native-v1",
+    "v2": "build/native-v2"
+  },
+  "steps": [
+    {
+      "load": "v1"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 0,
+        "version": 1,
+        "corrupt": false,
+        "storage": "user://",
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 0,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "add"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "version": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "load": "v2"
+    },
+    {
+      "expect_stable": {
+        "fields": {
+          "slot": "A",
+          "coins": 2,
+          "version": 2,
+          "badge": "new",
+          "saved_schema": 2,
+          "saved_a_badge": "new",
+          "saved_b_badge": "new",
+          "saved_a_coins": 2,
+          "saved_b_coins": 1,
+          "storage": "user://",
+          "durable": true,
+          "persistent_fs": true
+        },
+        "ms": 500
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect_stable": {
+        "fields": {
+          "slot": "A",
+          "coins": 2,
+          "version": 2,
+          "badge": "new",
+          "saved_schema": 2,
+          "saved_a_badge": "new",
+          "saved_b_badge": "new",
+          "saved_a_coins": 2,
+          "saved_b_coins": 1,
+          "storage": "user://",
+          "durable": true,
+          "persistent_fs": true
+        },
+        "ms": 500
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1,
+        "version": 2,
+        "badge": "new",
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "restart": true
+    },
+    {
+      "expect": {
+        "slot": "B",
+        "coins": 1,
+        "version": 2,
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    },
+    {
+      "click": "switch"
+    },
+    {
+      "expect": {
+        "slot": "A",
+        "coins": 2,
+        "version": 2,
+        "saved_schema": 2,
+        "saved_a_badge": "new",
+        "saved_b_badge": "new",
+        "saved_a_coins": 2,
+        "saved_b_coins": 1,
+        "storage": "user://",
+        "durable": true,
+        "persistent_fs": true
+      }
+    }
+  ]
+}

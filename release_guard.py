@@ -47,6 +47,55 @@ def manifest(root):
     return result
 
 
+MAX_SAFE_INTEGER = 9007199254740991
+
+
+def validate_numbers(value, path=""):
+    """Reject integer-valued JSON numbers that JavaScript cannot represent safely."""
+    if type(value) in (int, float):
+        if type(value) is float and not math.isfinite(value):
+            raise ValueError(f"Non-finite number at {path or '/'}")
+        if (type(value) is int or value.is_integer()) and abs(value) > MAX_SAFE_INTEGER:
+            raise ValueError(f"Unsafe integer at {path or '/'}; use a string identifier")
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            token = str(key).replace("~", "~0").replace("/", "~1")
+            validate_numbers(child, path + "/" + token)
+    elif isinstance(value, list):
+        for i, child in enumerate(value):
+            validate_numbers(child, path + "/" + str(i))
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def read_scenario(path):
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    if not isinstance(data, dict) or set(data) - {"builds", "steps", "$schema", "schema_version"}:
+        raise ValueError("Scenario must contain only builds, steps and optional schema metadata")
+    if "schema_version" in data and (type(data["schema_version"]) is not int or data["schema_version"] != 1):
+        raise ValueError("Unsupported scenario schema_version")
+    builds = data.get("builds")
+    if not isinstance(builds, dict) or not builds or any(not isinstance(key, str) or not key or not isinstance(val, str) or not val for key, val in builds.items()):
+        raise ValueError("Declare named build directories")
+    validate_steps(data.get("steps"), set(builds))
+    return data
+
+
+def expectation(op, val):
+    if op == "expect_stable":
+        if not isinstance(val, dict) or set(val) != {"fields", "ms"} or type(val["ms"]) is not int or not 100 <= val["ms"] <= 5000:
+            raise ValueError("expect_stable requires fields and ms (100–5000)")
+        return val["fields"], val["ms"]
+    return val, 0
+
+
 def validate_steps(steps, builds):
     if not isinstance(steps, list) or not steps or len(steps)>200:
         raise ValueError("Provide 1–200 steps")
@@ -63,8 +112,12 @@ def validate_steps(steps, builds):
             needs_assertion = True
         elif op == "click" and loaded and isinstance(val,str) and 0<len(val)<=100:
             needs_assertion = True
-        elif op == "expect" and loaded and isinstance(val,dict) and val and all(isinstance(k,str) and len(k)<=100 for k in val):
-            json.dumps(val, allow_nan=False)
+        elif op in ("expect", "expect_stable") and loaded:
+            fields, _ = expectation(op, val)
+            if not isinstance(fields, dict) or not fields or not all(isinstance(k,str) and len(k)<=100 for k in fields):
+                raise ValueError("Expectation requires non-empty literal fields")
+            json.dumps(fields, allow_nan=False)
+            validate_numbers(fields)
             needs_assertion = False
         elif op == "restart" and loaded and val is True:
             if needs_assertion:
@@ -82,11 +135,11 @@ def validate_steps(steps, builds):
 COMPARE_SNAPSHOT = """(want) => {
     const source=window.__releaseGuard.snapshot();
     const typeOf=v=>v===null?'null':Array.isArray(v)?'array':
-        typeof v==='number'&&!Number.isFinite(v)?'nonfinite':typeof v==='object'&&
+        typeof v==='number'&&!Number.isFinite(v)?'nonfinite':typeof v==='number'&&Number.isInteger(v)&&!Number.isSafeInteger(v)?'unsafe-integer':typeof v==='object'&&
         Object.getPrototypeOf(v)!==Object.prototype&&Object.getPrototypeOf(v)!==null?'non-json-object':typeof v;
     const safe=(v,depth=0)=>{
         const t=typeOf(v);
-        if(t==='undefined'||t==='nonfinite'||t==='bigint'||t==='symbol'||t==='function'||t==='non-json-object')return String(v);
+        if(t==='undefined'||t==='nonfinite'||t==='unsafe-integer'||t==='bigint'||t==='symbol'||t==='function'||t==='non-json-object')return String(v);
         if(t==='string')return v.length>2000?v.slice(0,2000)+'…':v;
         if(t!=='object'&&t!=='array')return v;
         if(depth>=8)return '[diagnostic depth limit]';
@@ -118,7 +171,7 @@ COMPARE_SNAPSHOT = """(want) => {
         }else if(actual!==expected)add(path,'value_mismatch',expected,actual);
     };
     let actual;
-    if(typeOf(source)!=='object'){add('','type_mismatch',want,source); actual=safe(source);}
+    if(typeOf(source)!=='object'){add('','type_mismatch',want,'[invalid snapshot root]',typeOf(want),typeOf(source)); actual=null;}
     else {
         actual=Object.fromEntries(Object.keys(want).filter(k=>Object.hasOwn(source,k)).map(k=>[k,safe(source[k])]));
         for(const k of Object.keys(want)){
@@ -270,7 +323,39 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500, viewport=(960,540), touch=False):
+def validate_strict_migration(builds, manifests, steps):
+    roots = [Path(path).resolve() for path in builds.values()]
+    if len(roots) < 2 or len(set(roots)) != len(roots):
+        raise ValueError("Strict migration requires distinct build directories")
+    if len({json.dumps(value, sort_keys=True) for value in manifests.values()}) != len(roots):
+        raise ValueError("Strict migration requires distinct build manifests")
+    versions = {}
+    identity_field = None
+    current = None
+    for i, step in enumerate(steps):
+        if "load" in step:
+            current = step["load"]
+        elif "restart" not in step:
+            continue
+        if i+1 >= len(steps):
+            raise ValueError("Strict migration requires a version assertion after load/restart")
+        op, val = next(iter(steps[i+1].items()))
+        if op not in ("expect", "expect_stable"):
+            raise ValueError("Strict migration requires an immediate version assertion after load/restart")
+        fields, _ = expectation(op, val)
+        if identity_field is None:
+            identity_field = "build_id" if "build_id" in fields else "version"
+        value = fields.get(identity_field)
+        if type(value) not in (str,int) or value == "":
+            raise ValueError("Strict migration requires a literal build_id or version")
+        if current in versions and versions[current] != value:
+            raise ValueError("Strict migration version changed on reopening the same build")
+        versions[current] = value
+    if set(versions) != set(builds) or len(set(versions.values())) != len(builds):
+        raise ValueError("Strict migration must load all declared builds using unique versions")
+
+
+def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, settle_ms=500, viewport=(960,540), touch=False, strict_migration=False):
     from playwright.sync_api import sync_playwright
     if not isinstance(viewport,(tuple,list)) or len(viewport)!=2 or not all(type(v) is int and 240<=v<=3840 for v in viewport):
         raise ValueError("Viewport width and height must be integers between 240 and 3840")
@@ -283,11 +368,13 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
         raise ValueError("settle_ms must be between 100 and 5000")
     manifests = {key:manifest(path) for key,path in builds.items()}
     validate_steps(steps, set(builds))
+    if strict_migration:
+        validate_strict_migration(builds, manifests, steps)
     output = Path(output).resolve()
     if any(output.is_relative_to(Path(build).resolve()) for build in builds.values()):
         raise ValueError("Report output must be outside served build directories")
     output.mkdir(parents=True,exist_ok=False)
-    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"timeout_ms":timeout_ms,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
+    report = {"report_schema":2,"planned_steps":len(steps),"passed":False,"steps":[],"error":None,"blocked_requests":[],"console_errors":[],"lifecycle_errors":[],"settle_ms":settle_ms,"timeout_ms":timeout_ms,"strict_migration":strict_migration,"viewport":{"width":width,"height":height},"input":"touch" if touch else "mouse","manifests":manifests}
     started = time.monotonic()
     server = ReleaseServer()
     origin = f"http://127.0.0.1:{server.server_port}"
@@ -367,7 +454,7 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                 current = None
                 for index,step in enumerate(steps,1):
                     op,val = next(iter(step.items()))
-                    record={"n":index,"operation":op,"passed":False,"detail":list(val) if op=="expect" else (val if op in ("load","click") else None)}
+                    record={"n":index,"operation":op,"passed":False,"detail":list(expectation(op,val)[0]) if op in ("expect","expect_stable") else (val if op in ("load","click") else None)}
                     report["steps"].append(record)
                     step_started=time.monotonic()
                     try:
@@ -390,20 +477,32 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
                                 page.touchscreen.tap(*coord)
                             else:
                                 page.mouse.click(*coord)
-                        elif op=="expect":
+                        elif op in ("expect", "expect_stable"):
+                            fields, stable_ms = expectation(op, val)
                             try:
-                                deadline = time.monotonic() + timeout_ms / 1000
+                                deadline = time.monotonic() + (timeout_ms + stable_ms) / 1000
+                                stable_since = None
+                                if stable_ms:
+                                    record["stable_ms"] = stable_ms
                                 while True:
-                                    observed = page.evaluate(COMPARE_SNAPSHOT,val)
-                                    if observed["ok"]:
-                                        break
+                                    observed = page.evaluate(COMPARE_SNAPSHOT,fields)
+                                    now = time.monotonic()
                                     check_health()
-                                    if time.monotonic() >= deadline:
-                                        record["expected"]=val
+                                    if observed["ok"]:
+                                        if stable_since is None:
+                                            stable_since = now
+                                        if (now-stable_since)*1000 >= stable_ms:
+                                            break
+                                    else:
+                                        stable_since = None
+                                    if now >= deadline:
+                                        record["expected"]=fields
                                         record["actual"]=observed["actual"]
                                         record["differences"]=observed["differences"]
                                         record["differences_total"]=observed["differences_total"]
-                                        raise RuntimeError(f"State mismatch. Expected {val!r}; actual {observed['actual']!r}")
+                                        if observed["ok"]:
+                                            raise RuntimeError("State did not remain stable for the requested interval")
+                                        raise RuntimeError(f"State mismatch. Expected {fields!r}; actual {observed['actual']!r}")
                                     page.wait_for_timeout(50)
                             except Exception:
                                 check_health()
@@ -452,15 +551,16 @@ def main():
     parser.add_argument("--timeout-ms", type=int, default=10000, help="Adapter, target and assertion timeout (100–120000 ms, default 10000)")
     parser.add_argument("--settle-ms", type=int, default=500, help="Observe browser errors before transitions/end (100–5000 ms, default 500)")
     parser.add_argument("--viewport", default="960x540", help="Browser viewport in CSS pixels WIDTHxHEIGHT (240–3840 each)")
+    parser.add_argument("--strict-migration", action="store_true", help="Require distinct builds and version assertions after every load and restart")
     parser.add_argument("--touch", action="store_true", help="Activate named targets with emulated Chromium touch input")
     args=parser.parse_args()
     try:
-        data=json.loads(args.scenario.read_text(encoding="utf-8"))
+        data=read_scenario(args.scenario)
         builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
         dimensions=args.viewport.lower().split("x")
         if len(dimensions)!=2 or not all(v.isascii() and v.isdigit() for v in dimensions):
             raise ValueError("Viewport must be WIDTHxHEIGHT, e.g. 844x390")
-        report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch)
+        report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch,strict_migration=args.strict_migration)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
         return 0 if report["passed"] else 1
     except Exception as exc:
