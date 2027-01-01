@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased — reliability improvements
+- Serve deterministic Godot Web MIME types and bodyless HEAD responses; avoid platform registry-dependent WebAssembly and script failures.
+- Expose bounded `--timeout-ms` (100–120000 ms, default 10000) for adapter readiness, named targets, and expected state; wait for a valid target before a single click or touch.
+- Record operation details (asserted field names only) and elapsed milliseconds for reached steps, including failed steps. The QA adapter must still expose only currently actionable coordinates.
 - Generate self-contained, escaped HTML reports with planned/reached counts, step timeline, expected/actual field differences and embedded screenshots, alongside JSON and JUnit.
 - Preserve typed structured differences, including missing/undefined/non-finite values and JSON Pointer paths, from the same observation that failed.
 - Add validated custom viewport sizes, Chromium touchscreen input, input/viewport report metadata and bounds checks.
