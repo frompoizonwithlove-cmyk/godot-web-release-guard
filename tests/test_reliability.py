@@ -92,3 +92,25 @@ class ReliabilityBrowserTests(unittest.TestCase):
             html=(root/"out"/"report.html").read_text()
             self.assertIn("count",html)
             self.assertIn("Duration",html)
+            self.assertIn('aria-label="1 passed, 1 failed, 0 not reached"',html)
+            self.assertIn('class="segment pass"',html)
+            self.assertIn('class="segment fail"',html)
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(executable_path=BROWSER)
+                try:
+                    for width in (1280,390):
+                        with self.subTest(width=width):
+                            page=browser.new_page(viewport={"width":width,"height":920})
+                            requests=[];errors=[]
+                            page.on("request",lambda req: requests.append(req.url) if req.url.startswith(("http:","https:")) else None)
+                            page.on("pageerror",lambda err: errors.append(str(err)))
+                            page.goto((root/"out"/"report.html").as_uri())
+                            self.assertEqual(page.locator(".segment").count(),2)
+                            self.assertTrue(page.locator(".outcome").is_visible())
+                            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                            self.assertEqual(requests,[])
+                            self.assertEqual(errors,[])
+                            page.close()
+                finally:
+                    browser.close()

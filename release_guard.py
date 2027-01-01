@@ -171,6 +171,16 @@ def write_html_report(report, output):
         f'<h3>{esc(label)} · {len(report[key])}</h3><pre>{esc(chr(10).join(report[key]) or "None")}</pre>'
         for label,key in (("Console/exception","console_errors"),("Lifecycle","lifecycle_errors"),("Blocked requests","blocked_requests"))
     )
+    state_for = {step["n"]: ("pass" if step["passed"] else "fail") for step in steps}
+    rail = "".join(
+        f'<span class="segment {state_for.get(n,"pending")}" title="Step {n}: {state_for.get(n,"not reached")}" aria-hidden="true"></span>'
+        for n in range(1, planned+1)
+    )
+    failed_step = next((step["n"] for step in steps if not step["passed"]), None)
+    outcome = "All scenario steps passed." if report["passed"] else (
+        f"State mismatch at step {failed_step}" if detail_rows else
+        f"Scenario failed at step {failed_step}" if failed_step is not None else "Scenario did not pass."
+    )
     vp = report["viewport"]
     builds = "".join(f'<li>{esc(name)}: {len(manifest)} files</li>' for name,manifest in report["manifests"].items())
     markup = f"""<!doctype html>
@@ -178,27 +188,37 @@ def write_html_report(report, output):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Godot Web Release Guard — {status}</title>
 <style>
-:root{{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0c1323;color:#e5edf8}}
-body{{margin:0 auto;max-width:1120px;padding:32px 18px 56px}}
-header{{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #29364b;padding-bottom:24px}}
-h1{{font-size:clamp(24px,4vw,36px);margin:0}} h2{{font-size:20px;margin-top:0}} h3{{font-size:16px}}
-.badge{{border-radius:24px;padding:8px 18px;font-weight:800;letter-spacing:.08em;background:#1f2937}}
-.good{{color:#6ee7b7}} .bad{{color:#fda4af}} .meta{{color:#a7b5ca}}
-.metrics{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}}
-.metric,section{{background:#121e31;border:1px solid #29364b;border-radius:12px;padding:18px}}
-.metric strong{{display:block;font-size:23px;margin-top:6px;color:#f8fafc}}
-section{{margin-top:16px}} table{{border-collapse:collapse;width:100%;text-align:left}} th,td{{padding:10px;border-bottom:1px solid #29364b;vertical-align:top}}
-th{{color:#a7b5ca;font-size:13px}} .scroll{{overflow-x:auto}} pre,code{{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}}
-pre{{margin:0;font:13px/1.55 ui-monospace,monospace}} small{{color:#a7b5ca}} img{{max-width:100%;height:auto;border-radius:8px}}
-footer{{margin-top:24px;color:#a7b5ca;font-size:13px}}
+:root{{color-scheme:dark;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;background:#101214;color:#E9F0EC;--surface:#181B1E;--line:#343B3D;--muted:#A0ADA7;--green:#73E3AD;--red:#FF9FA0}}
+*{{box-sizing:border-box}} body{{margin:0 auto;max-width:1160px;padding:34px 22px 48px}} 
+header{{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:22px}}
+h1{{font-size:clamp(29px,4.2vw,48px);font-weight:770;letter-spacing:-.045em;line-height:1.04;margin:7px 0 0}}
+h2{{font-size:20px;letter-spacing:-.025em;margin:0 0 12px}} h3{{font-size:14px;margin-bottom:6px}}
+.meta,.eyebrow{{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}}
+.meta::before{{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:9px;vertical-align:1px}}
+.badge{{border:1px solid currentColor;border-radius:6px;padding:7px 13px;font:700 15px/1.5 ui-monospace,monospace;letter-spacing:.07em}}
+.good{{color:var(--green)}} .bad{{color:var(--red)}} 
+.outcome{{border-left:3px solid var(--red);background:#201B1D;padding:15px 18px;margin:20px 0 12px;border-radius:5px}}
+.outcome.ok{{border-color:var(--green);background:#19251F}} .outcome h2{{font-size:24px;margin:3px 0 8px}} .outcome p{{margin:0;color:var(--muted)}}
+.metrics{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px solid var(--line);margin:16px 0 0}}
+.metric{{padding:12px 15px 14px;border-right:1px solid var(--line);min-width:0;color:var(--muted);font:12px/1.5 ui-monospace,monospace}}
+.metric:first-child{{padding-left:0}} .metric:last-child{{border-right:0}} .metric strong{{display:block;font:700 25px/1.25 system-ui,sans-serif;margin:5px 0;color:#E9F0EC;overflow-wrap:anywhere}}
+.rail{{display:flex;gap:3px;margin:12px 0 7px}} .segment{{height:10px;flex:1;min-width:0;border-radius:2px;background:#353B3D}}
+.segment.pass{{background:var(--green)}} .segment.fail{{background:var(--red)}} .legend{{display:flex;gap:20px;flex-wrap:wrap;font:12px/1.5 ui-monospace,monospace;color:var(--muted)}} .key::before{{display:inline-block;content:"";width:8px;height:8px;margin-right:6px;background:#616A68;border-radius:2px}} .key.pass::before{{background:var(--green)}} .key.fail::before{{background:var(--red)}}
+section{{margin-top:22px;background:var(--surface);border:1px solid var(--line);padding:18px;border-radius:8px;min-width:0}}
+table{{border-collapse:collapse;width:100%;text-align:left;min-width:510px}} th,td{{padding:9px 10px;border-bottom:1px solid #313639;vertical-align:top}}
+th{{color:var(--muted);font:600 11px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.03em}} .scroll{{overflow-x:auto;max-width:100%}}
+pre,code{{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}} pre{{margin:0;font:13px/1.5 ui-monospace,monospace}} small{{color:var(--muted)}} img{{max-width:100%;height:auto;border-radius:5px}}
+details{{margin-top:10px}} summary{{color:var(--muted);cursor:pointer;font-size:13px}} footer{{margin-top:24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:16px}}
+@media(max-width:600px){{body{{padding:20px 13px 32px}}.metrics{{grid-template-columns:repeat(2,minmax(0,1fr))}}.metric:nth-child(2){{border-right:0}}.metric:nth-child(3){{padding-left:0}}section{{padding:13px}} .rail{{gap:1px}}}}
 </style></head>
-<body><header><div><div class="meta">GODOT WEB RELEASE GUARD</div><h1>Release verification</h1></div><div class="badge {'good' if report['passed'] else 'bad'}">{status}</div></header>
+<body><header><div><div class="meta">GODOT WEB RELEASE GUARD / CHECK REPORT</div><h1>Release verification.</h1></div><div class="badge {'good' if report['passed'] else 'bad'}">{status}</div></header>
+<div class="outcome {'ok' if report['passed'] else 'failed'}"><div class="eyebrow">Release verdict</div><h2>{esc(outcome)}</h2><p>{success} of {planned} steps passed · {len(steps)} reached</p><details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></div>
+<div class="rail" role="img" aria-label="{success} passed, {len(steps)-success} failed, {not_reached} not reached">{rail}</div>
+<div class="legend"><span class="key pass">{success} passed</span><span class="key fail">{len(steps)-success} failed</span><span class="key">{not_reached} not reached</span></div>
 <div class="metrics"><div class="metric">Passed / planned<strong>{success} / {planned}</strong><small>{len(steps)} reached · {not_reached} not reached</small></div>
 <div class="metric">Viewport<strong>{vp['width']} × {vp['height']}</strong></div>
 <div class="metric">Input<strong>{esc(report['input'])}</strong></div>
 <div class="metric">Duration<strong>{report['duration_seconds']:.2f} s</strong></div></div>
-<section><h2>Outcome</h2><p>{esc("Scenario completed successfully." if report['passed'] else ("State mismatch at step "+str(next((step["n"] for step in steps if not step["passed"]),len(steps))) if detail_rows else "Scenario did not pass."))}</p>
-<details><summary>Raw diagnostic</summary><pre>{esc(report['error'] or 'None')}</pre></details></section>
 <section><h2>Expected vs actual</h2>{detail}</section>
 <section><h2>Step timeline</h2><p>{not_reached} not reached</p><div class="scroll"><table><thead><tr><th>Step</th><th>Operation</th><th>Detail</th><th>Duration (ms)</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 <section><h2>Browser evidence</h2>{visual}</section>

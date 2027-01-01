@@ -100,6 +100,30 @@ jobs:
           done
       - name: Verify production-like build omits the QA bridge
         run: python examples/consumer/check_production.py
+      - name: Render real diagnostic report with desktop and narrow viewport
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          root = Path("reports/native-negative").resolve()
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              for width, name in [(1280, "report-preview.png"), (390, "report-preview-mobile.png")]:
+                  page = browser.new_page(viewport={"width": width, "height": 920}, device_scale_factor=1)
+                  requests, errors = [], []
+                  page.on("request", lambda r: requests.append(r.url) if r.url.startswith(("http:", "https:")) else None)
+                  page.on("pageerror", lambda e: errors.append(str(e)))
+                  page.goto((root / "report.html").as_uri())
+                  assert page.locator(".segment").count() == 21
+                  assert page.locator(".segment.fail").count() == 1
+                  assert page.locator(".segment.pending").count() == 6
+                  assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                  assert not requests and not errors
+                  page.screenshot(path=str(root / name))
+                  page.close()
+              browser.close()
+          PY
       - name: Preserve synthetic QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -124,6 +148,7 @@ jobs:
             reports/native-negative/report.json
             reports/native-negative/junit.xml
             reports/native-negative/failure.png
+            reports/native-negative/report-preview*.png
             reports/consumer/report.json
             reports/consumer/junit.xml
             reports/consumer/*.png
