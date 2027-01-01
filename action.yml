@@ -13,6 +13,9 @@ inputs:
   touch:
     description: Emulate Chromium touch input (true or false)
     default: "false"
+  strict-migration:
+    description: Require distinct build identities and version checks after load and restart
+    default: "false"
   timeout-ms:
     description: Adapter, target and assertion timeout (100–120000 ms)
     default: "10000"
@@ -39,6 +42,7 @@ runs:
         RG_OUTPUT: ${{ inputs.output }}
         RG_VIEWPORT: ${{ inputs.viewport }}
         RG_TOUCH: ${{ inputs.touch }}
+        RG_STRICT: ${{ inputs.strict-migration }}
         RG_TIMEOUT: ${{ inputs.timeout-ms }}
         RG_SETTLE: ${{ inputs.settle-ms }}
         RG_LINUX_DEPS: ${{ inputs.install-linux-deps }}

@@ -603,10 +603,44 @@ def run_scenario(builds, steps, output, chromium_path=None, timeout_ms=10000, se
     return report
 
 
+def run_doctor(output, chromium_path, timeout_ms, settle_ms, viewport, touch):
+    """Check a tiny authorized synthetic build; any failure is an environment error."""
+    with tempfile.TemporaryDirectory(prefix="release-guard-doctor-") as directory:
+        root = Path(directory)
+        build = root / "build"
+        build.mkdir()
+        (build / "index.html").write_text(
+            '<!doctype html><button id="collect">Collect</button><script>'
+            'const b=document.querySelector("#collect");'
+            "b.onclick=()=>localStorage.setItem('doctor-coin',1);"
+            "window.__releaseGuard={snapshot:()=>({coin:Number(localStorage.getItem('doctor-coin')||0)}),"
+            'targets:()=>{const r=b.getBoundingClientRect();return {collect:[r.x+r.width/2,r.y+r.height/2]}}};'
+            '</script>', encoding="utf-8")
+        steps = [{"load":"doctor"},{"expect":{"coin":0}},{"click":"collect"},
+                 {"expect":{"coin":1}},{"restart":True},{"expect":{"coin":1}}]
+        try:
+            report = run_scenario({"doctor":build}, steps, output or root/"report", chromium_path,
+                                  timeout_ms=timeout_ms, settle_ms=settle_ms, viewport=viewport, touch=touch)
+        except Exception as exc:
+            print(f"Doctor setup error: {exc}")
+            return 2
+        if report["passed"]:
+            print("Doctor PASS: browser launch, local test page, click and persistent restart.")
+            if output:
+                print(f"Report: {Path(output).resolve()}")
+            return 0
+        print(f"Doctor environment check failed: {report['error']}")
+        if output:
+            print(f"Report: {Path(output).resolve()}")
+        return 2
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario",required=True,type=Path)
-    parser.add_argument("--output",required=True,type=Path)
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--scenario",type=Path)
+    mode.add_argument("--doctor",action="store_true",help="Check Chromium and isolated local persistence; not a game test")
+    parser.add_argument("--output",type=Path,help="New report directory (required for scenario, optional for doctor)")
     parser.add_argument("--chromium")
     parser.add_argument("--timeout-ms", type=int, default=10000, help="Adapter, target and assertion timeout (100–120000 ms, default 10000)")
     parser.add_argument("--settle-ms", type=int, default=500, help="Observe browser errors before transitions/end (100–5000 ms, default 500)")
@@ -615,12 +649,19 @@ def main():
     parser.add_argument("--touch", action="store_true", help="Activate named targets with emulated Chromium touch input")
     args=parser.parse_args()
     try:
-        data=read_scenario(args.scenario)
-        builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
         dimensions=args.viewport.lower().split("x")
         if len(dimensions)!=2 or not all(v.isascii() and v.isdigit() for v in dimensions):
             raise ValueError("Viewport must be WIDTHxHEIGHT, e.g. 844x390")
-        report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=tuple(map(int,dimensions)),touch=args.touch,strict_migration=args.strict_migration)
+        viewport=tuple(map(int,dimensions))
+        if args.doctor:
+            if args.strict_migration:
+                raise ValueError("Doctor does not run migration scenarios")
+            return run_doctor(args.output,args.chromium,args.timeout_ms,args.settle_ms,viewport,args.touch)
+        if args.output is None:
+            raise ValueError("--output is required with --scenario")
+        data=read_scenario(args.scenario)
+        builds={key:args.scenario.parent/path for key,path in data["builds"].items()}
+        report=run_scenario(builds,data["steps"],args.output,args.chromium,timeout_ms=args.timeout_ms,settle_ms=args.settle_ms,viewport=viewport,touch=args.touch,strict_migration=args.strict_migration)
         print("PASS" if report["passed"] else f"FAIL: {report['error']}")
         return 0 if report["passed"] else (2 if report.get("failure_category")=="setup" else 1)
     except Exception as exc:

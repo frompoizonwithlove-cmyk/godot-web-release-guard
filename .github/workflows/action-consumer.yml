@@ -38,6 +38,7 @@ jobs:
           viewport: 844x390
           touch: "true"
           timeout-ms: "2000"
+          strict-migration: "true"
       - name: Intentionally broken update
         uses: ./
         id: bad
@@ -46,6 +47,7 @@ jobs:
           scenario: action-consumer/fail.json
           output: action-consumer/reports/fail
           timeout-ms: "1500"
+          strict-migration: "true"
       - name: Verify the action's exact result and failure evidence
         if: always()
         shell: python
@@ -65,9 +67,9 @@ jobs:
           assert bad.resolve() == Path("action-consumer/reports/fail").resolve()
           passed = json.loads((good / "report.json").read_text())
           failed = json.loads((bad / "report.json").read_text())
-          assert passed["passed"] and len(passed["steps"]) == 7
+          assert passed["passed"] and len(passed["steps"]) == 10 and passed["strict_migration"]
           assert passed["input"] == "touch" and passed["viewport"] == {"width":844,"height":390}
-          assert not failed["passed"] and failed["steps"][-1]["n"] == 7
+          assert not failed["passed"] and failed["steps"][-1]["n"] == 8 and failed["strict_migration"] and failed["failure_category"] == "assertion"
           assert any(d["path"] == "/coins" and d["expected"] == 1 and d["actual"] == 0 for d in failed["steps"][-1]["differences"])
           assert not failed["console_errors"] and not failed["blocked_requests"] and not failed["lifecycle_errors"]
           for directory in (good,bad):

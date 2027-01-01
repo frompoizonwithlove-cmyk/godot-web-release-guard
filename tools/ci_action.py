@@ -42,12 +42,15 @@ def prepare(env):
         if not build.is_dir() or output.is_relative_to(build):
             raise ValueError("Build directories must exist; report must be outside every build")
     touch = boolean(env["RG_TOUCH"], "touch")
+    strict = boolean(env.get("RG_STRICT", "false"), "strict-migration")
     linux_deps = boolean(env["RG_LINUX_DEPS"], "install-linux-deps")
     cli = ["--scenario", str(scenario), "--output", str(output),
            "--viewport", env["RG_VIEWPORT"], "--timeout-ms", env["RG_TIMEOUT"],
            "--settle-ms", env["RG_SETTLE"]]
     if touch:
         cli.append("--touch")
+    if strict:
+        cli.append("--strict-migration")
     return root, output, cli, linux_deps
 
 

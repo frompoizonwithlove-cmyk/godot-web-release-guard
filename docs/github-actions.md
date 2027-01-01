@@ -35,4 +35,6 @@ The action creates a temporary Python environment, installs its source package a
 
 Linux installs Chromium system dependencies by default; on a preconfigured Linux runner, set `install-linux-deps: "false"`. Windows installs Chromium without Linux dependencies. Touch is browser emulation, not real Android hardware.
 
+The action now supports `strict-migration: "true"` with reviewed revisions containing that input. Use it with [strict migration scenarios](strict-migration.md) that assert distinct build identities and version after each load/restart. The older pinned example above intentionally does not use this new input until the newer revision is validated.
+
 The repository includes an action consumer workflow with passing and deliberately broken synthetic migrations that verifies the exact failure and retained report evidence on both operating systems.

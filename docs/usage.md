@@ -30,6 +30,15 @@ The installable CLI is `godot-release-guard`. This is a source install from the 
 
 For fast core-only development checks, `python -m unittest discover -s tests -v` may skip browser tests unless `RELEASE_GUARD_BROWSER` is set. Such a run is not a full release smoke result. Use `python tools/smoke.py` for full source validation.
 
+### Quick environment diagnosis
+
+```bash
+godot-release-guard --doctor
+godot-release-guard --doctor --output reports/doctor
+```
+
+Doctor checks Chromium launch, a local synthetic page, a real control click and persistence after restarting the browser in an isolated profile. No game files or existing saves are read. It exits 0 on success and 2 for an environment/setup failure. The optional report directory must be new; without it the diagnostic report is temporary. Doctor does not validate game behavior or migrations.
+
 ## Godot demo
 
 The example uses deliberately synthetic profiles and a tiny coin counter. It has two save schemas and a QA-only corruption button. The demo is not a game product and uses no personal data.
