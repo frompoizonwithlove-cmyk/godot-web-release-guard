@@ -8,8 +8,8 @@
 
 ## Next, guided by real usage
 - Official Godot full export verified in clean Linux CI; extend to Windows.
-- Native Godot `user://` (IndexedDB) migration fixture, with known-broken negative controls; widen to failure handling and cross-browser support after Linux CI verification.
-- Detect runtime errors across browser pages and at lifecycle boundaries.
+- Native Godot `user://` (IndexedDB) migration fixture verified in clean Linux CI, with known-broken negative controls; widen to cross-browser support.
+- Expand bounded browser-life-cycle observation to more event cases and browsers as needed.
 - Simplify integration: ready-to-use GDScript adapter, consumer CI example, one-command smoke and packaged distribution.
 - Improve failed-step diagnostics (expected/actual state diff).
 - Optional viewport scenarios that preserve the adapter contract.

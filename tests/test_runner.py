@@ -116,6 +116,48 @@ class BrowserTests(unittest.TestCase):
         self.assertFalse(r["passed"])
         self.assertIn("State mismatch",r["error"])
 
+    def _lifecycle_fixture(self, script, popup_script=None):
+        folder = self.root / "lifecycle"
+        folder.mkdir(exist_ok=True)
+        (folder / "index.html").write_text(
+            '<!doctype html><button id="button">Action</button><script>'
+            'let count=0;const btn=document.querySelector("button");'
+            'window.__releaseGuard={snapshot:()=>({count}),targets:()=>{'
+            'const r=btn.getBoundingClientRect();return {act:[r.x+r.width/2,r.y+r.height/2]}}};'
+            'btn.onclick=()=>{count++;'+script+'};</script>')
+        if popup_script is not None:
+            (folder / "popup.html").write_text("<script>"+popup_script+"</script>")
+        return folder
+
+    def test_delayed_console_error_after_final_assertion(self):
+        build=self._lifecycle_fixture("setTimeout(()=>console.error('synthetic late console'),200)")
+        report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}}],self.root/"late",BROWSER)
+        self.assertFalse(report["passed"],report)
+        self.assertTrue(any("synthetic late console" in e for e in report["console_errors"]),report)
+
+    def test_delayed_page_exception_before_restart(self):
+        build=self._lifecycle_fixture("setTimeout(()=>{throw Error('synthetic transition error')},200)")
+        report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}},{"restart":True},{"expect":{"count":0}}],self.root/"transition",BROWSER)
+        self.assertFalse(report["passed"],report)
+        self.assertTrue(any("synthetic transition error" in e for e in report["console_errors"]),report)
+
+    def test_popup_console_error_is_not_ignored(self):
+        build=self._lifecycle_fixture("window.open('/popup.html')","console.error('synthetic popup console')")
+        report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}}],self.root/"popup",BROWSER)
+        self.assertFalse(report["passed"],report)
+        self.assertTrue(any("synthetic popup console" in e for e in report["console_errors"]),report)
+
+    def test_popup_page_exception_is_not_ignored(self):
+        build=self._lifecycle_fixture("window.open('/popup.html')","throw Error('synthetic popup exception')")
+        report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}}],self.root/"popup-exception",BROWSER)
+        self.assertFalse(report["passed"],report)
+        self.assertTrue(any("synthetic popup exception" in e for e in report["console_errors"]),report)
+
+    def test_normal_popup_and_warning_remain_allowed(self):
+        build=self._lifecycle_fixture("window.open('/popup.html')","console.warn('synthetic benign warning');window.close()")
+        report=run_scenario({"v1":build},[{"load":"v1"},{"click":"act"},{"expect":{"count":1}}],self.root/"benign",BROWSER)
+        self.assertTrue(report["passed"],report)
+
     def test_missing_adapter_fails(self):
         r=run_scenario({"v1":self._fixture(1,marker=False)},[{"load":"v1"},{"expect":{"version":1}}],self.root/"missing",BROWSER,timeout_ms=1500)
         self.assertFalse(r["passed"])
