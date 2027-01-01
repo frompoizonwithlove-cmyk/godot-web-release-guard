@@ -16,6 +16,7 @@ The project focuses on preventing web-release regressions that can silently affe
 |---|---|---|
 | P0 | Reusable CI action | Clean consumer checkout runs a pass and known failure; failure keeps its inspectable report. |
 | P0 | Migration matrix | Separate fresh browser profiles for multiple earlier save versions; protect unrelated profiles and catch a deliberately broken migration. |
+| P1 | Android release verification (planned) | Two synthetic Godot APKs on a dedicated emulator: preserve progress across update and restart; reject a known-broken migration. Physical devices remain separate validation. |
 | P1 | Native Windows export verification | Reproduce the full official Godot build and persistence matrix on Windows CI. |
 | P1 | Opt-in PWA release check | Test online installation, offline restart, update and another offline restart; detect stale or missing assets without erasing saves. |
 | P2 | Broader device and browser evidence | Add only documented, reproducible coverage; keep actual devices distinct from emulation. |

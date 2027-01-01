@@ -1,0 +1,53 @@
+name: Godot Web Release Guard
+description: Verify local Godot Web releases, restart persistence and save migrations
+inputs:
+  scenario:
+    description: Relative path to a local scenario JSON in the checked-out workspace
+    required: true
+  output:
+    description: New report directory relative to the workspace
+    default: reports/release-guard
+  viewport:
+    description: Chromium viewport WIDTHxHEIGHT in CSS pixels
+    default: 960x540
+  touch:
+    description: Emulate Chromium touch input (true or false)
+    default: "false"
+  timeout-ms:
+    description: Adapter, target and assertion timeout (100–120000 ms)
+    default: "10000"
+  settle-ms:
+    description: Bounded observation after interactions (100–5000 ms)
+    default: "500"
+  install-linux-deps:
+    description: Install Chromium system dependencies on Linux (true or false)
+    default: "true"
+outputs:
+  report-dir:
+    description: Absolute path to the report directory if a run was prepared
+    value: ${{ steps.run.outputs.report-dir }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - id: run
+      shell: python
+      env:
+        RG_SCENARIO: ${{ inputs.scenario }}
+        RG_OUTPUT: ${{ inputs.output }}
+        RG_VIEWPORT: ${{ inputs.viewport }}
+        RG_TOUCH: ${{ inputs.touch }}
+        RG_TIMEOUT: ${{ inputs.timeout-ms }}
+        RG_SETTLE: ${{ inputs.settle-ms }}
+        RG_LINUX_DEPS: ${{ inputs.install-linux-deps }}
+        RG_SOURCE: ${{ github.action_path }}
+      run: |
+        import os, subprocess, sys
+        from pathlib import Path
+        script = Path(os.environ["RG_SOURCE"]) / "tools" / "ci_action.py"
+        raise SystemExit(subprocess.call([sys.executable, "-I", str(script)]))
+branding:
+  icon: check-circle
+  color: green
