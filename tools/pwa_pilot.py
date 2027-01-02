@@ -37,7 +37,6 @@ self.addEventListener('install', event => event.waitUntil((async ()=>{
 self.addEventListener('activate', event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('message', event=>{
     if(event.data==='version') event.ports[0].postMessage(version);
-    if(event.data==='activate') event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('fetch', event=>{
     if(event.request.mode==='navigate' && new URL(event.request.url).pathname==='/'){
@@ -209,12 +208,21 @@ def run_case(pw, chromium, stale, output):
                 page.evaluate("async ()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()}")
                 observe("update_waiting", {"running_build":1,"active_worker":1,"waiting_worker":2,
                         "controller":1,"coins":1})
-                page.evaluate("""async ()=>{const r=await navigator.serviceWorker.getRegistration();
-                    r.waiting.postMessage('activate')}""")
-                observe("activated_v2", {"running_build":1,"active_worker":2,"waiting_worker":None,"controller":2})
-                response = page.reload(wait_until="domcontentloaded", timeout=15000)
+                # Normal worker lifecycle: v2 waits while the old controlled
+                # document exists, then can activate when the last client closes.
+                # Keep the browser context/profile and a blank tab alive; never
+                # bypass activation using skipWaiting, clear caches, or unregister.
+                blank = context.new_page()
+                page.close()
+                page = blank
+                # Give the browser a bounded lifecycle turn after the old
+                # document closes. Subsequent assertions still require v2.
+                page.wait_for_timeout(1000)
+                response = page.goto(origin+"/", wait_until="domcontentloaded", timeout=15000)
                 navigation_from_worker = bool(response and response.from_service_worker)
                 page.wait_for_function("typeof window.snapshot === 'function'")
+                observe("activated_v2", {"active_worker":2,"waiting_worker":None,"controller":2,"coins":1})
+                reopen(True)
                 online = observe("reopened_online_v2", {"active_worker":2,"controller":2,"coins":1})
                 server.online = False
                 offline_requests = server.successful_requests
