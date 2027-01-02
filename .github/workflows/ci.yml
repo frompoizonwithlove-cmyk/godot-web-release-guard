@@ -37,6 +37,15 @@ jobs:
         run: python -m playwright install chromium
       - name: Run all tests and exercise installed CLI outside checkout
         run: python tools/smoke.py --check-installed
+        env:
+          RELEASE_GUARD_PWA_EVIDENCE: pwa-pilot-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-pwa-pilot-${{ matrix.os }}-py${{ matrix.python }}
+          path: pwa-pilot-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.os }}-py${{ matrix.python }}
