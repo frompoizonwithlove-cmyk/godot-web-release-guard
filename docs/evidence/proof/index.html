@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Godot Web Release Guard | Real migration evidence</title>
+<style>
+:root{color-scheme:dark;--green:#80e7b4;--red:#ff978b;--muted:#a8beb3}
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(20px,5vw,64px);max-width:1000px;background:#101615;color:#edf5ef;font:17px/1.6 system-ui,sans-serif}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.15;letter-spacing:-.03em}
+h2{font-size:23px;margin-top:8px}a{color:var(--green)}a:focus-visible{outline:2px solid white;outline-offset:3px}
+.kicker{font:13px monospace;color:var(--green);letter-spacing:.1em}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:28px 0}
+.card{border:1px solid #385347;border-radius:12px;padding:24px;background:#18231e}
+.status{font:700 14px monospace;color:var(--green)}.bad{color:var(--red)}
+.metric{font-size:32px;font-weight:700;line-height:1.2}
+footer{border-top:1px solid #385347;margin-top:30px;padding-top:20px}
+</style>
+<main><p class="kicker">GODOT WEB RELEASE GUARD / RELEASE EVIDENCE</p>
+<h1>One upgrade. Two outcomes.</h1>
+<p>Two authentic reports from the same official Godot 4.8 CI run. A saved-game migration succeeds only when the declared state survives reopening in an isolated browser profile.</p>
+<div class="grid">
+<section class="card"><p class="status">PASS</p><h2>Healthy migration</h2><p class="metric">21 / 21</p><p>All assertions and restarts passed. The two synthetic profiles retained their coins and migrated to schema 2.</p><p><a href="native-migration/report.html">Open original HTML report</a> · <a href="native-migration/report.json">JSON</a></p></section>
+<section class="card"><p class="status bad">EXPECTED FAILURE</p><h2>Skipped migration</h2><p class="metric">14 / 21</p><p>Step 15 rejected schema 1 when schema 2 was required. Six steps were not reached. Coins still persisted; this is a migration failure, not evidence of lost coins.</p><p><a href="native-negative/report.html">Open original HTML report</a> · <a href="native-negative/report.json">JSON</a></p></section>
+</div><h2>What this proves</h2><p>Actual Godot native FileAccess / IndexedDB fixture, synthetic saves, Chromium browser restart and update. It does not certify every game, Android, offline/PWA behavior, Firefox, or Safari. The reports are unmodified; no external assets or scripts are needed to open the files from a downloaded folder.</p>
+<footer><p>Source: <a href="https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284840">official CI run 53211284840</a> · artifact 18430850675. <a href="provenance.json">File checksums and provenance</a></p></footer></main></html>

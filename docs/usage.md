@@ -39,6 +39,14 @@ godot-release-guard --doctor --output reports/doctor
 
 Doctor checks Chromium launch, a local synthetic page, a real control click and persistence after restarting the browser in an isolated profile. No game files or existing saves are read. It exits 0 on success and 2 for an environment/setup failure. The optional report directory must be new; without it the diagnostic report is temporary. Doctor does not validate game behavior or migrations.
 
+## Quick reproducible migration demo
+
+```bash
+godot-release-guard --demo --output reports/demo
+```
+
+No Godot export is needed. The demo creates two disposable localStorage scenarios: one working update and one deliberately skipped schema migration, each with a fresh profile. Open `reports/demo/index.html` to compare the reports. Success means the healthy case survived restart and the negative case failed at the expected schema assertion without unrelated diagnostics. Exit 0 means both expectations were met, 1 means an unexpected scenario result, and 2 means invalid input/setup. The output directory must be new. This is a runner smoke demonstration, not Godot or game certification. See the [actual Godot reports](evidence/proof/) for historical evidence from official CI.
+
 ## Release matrix
 
 Use `--suite` instead of `--scenario` when several fresh-install or migration routes must pass before release. A suite manifest is a JSON object with 1–32 named cases, each pointing to a scenario file relative to the manifest. Example:

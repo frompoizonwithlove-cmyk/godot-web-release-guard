@@ -1,0 +1,282 @@
+{
+  "report_schema": 2,
+  "planned_steps": 21,
+  "passed": true,
+  "steps": [
+    {
+      "n": 1,
+      "operation": "load",
+      "passed": true,
+      "detail": "v1",
+      "duration_ms": 982.4
+    },
+    {
+      "n": 2,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "corrupt",
+        "storage",
+        "persistent_fs"
+      ],
+      "duration_ms": 88.4
+    },
+    {
+      "n": 3,
+      "operation": "click",
+      "passed": true,
+      "detail": "add",
+      "duration_ms": 34.3
+    },
+    {
+      "n": 4,
+      "operation": "click",
+      "passed": true,
+      "detail": "add",
+      "duration_ms": 71.5
+    },
+    {
+      "n": 5,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 127.8
+    },
+    {
+      "n": 6,
+      "operation": "click",
+      "passed": true,
+      "detail": "switch",
+      "duration_ms": 5.0
+    },
+    {
+      "n": 7,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 128.0
+    },
+    {
+      "n": 8,
+      "operation": "click",
+      "passed": true,
+      "detail": "add",
+      "duration_ms": 3.5
+    },
+    {
+      "n": 9,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 183.7
+    },
+    {
+      "n": 10,
+      "operation": "click",
+      "passed": true,
+      "detail": "switch",
+      "duration_ms": 13.6
+    },
+    {
+      "n": 11,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 168.3
+    },
+    {
+      "n": 12,
+      "operation": "restart",
+      "passed": true,
+      "detail": null,
+      "duration_ms": 1402.4
+    },
+    {
+      "n": 13,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 149.5
+    },
+    {
+      "n": 14,
+      "operation": "load",
+      "passed": true,
+      "detail": "v2",
+      "duration_ms": 1437.5
+    },
+    {
+      "n": 15,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "badge",
+        "saved_schema",
+        "saved_a_badge",
+        "saved_b_badge",
+        "saved_a_coins",
+        "saved_b_coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 261.9
+    },
+    {
+      "n": 16,
+      "operation": "click",
+      "passed": true,
+      "detail": "switch",
+      "duration_ms": 17.2
+    },
+    {
+      "n": 17,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "badge",
+        "saved_schema",
+        "saved_a_badge",
+        "saved_b_badge",
+        "saved_a_coins",
+        "saved_b_coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 131.3
+    },
+    {
+      "n": 18,
+      "operation": "restart",
+      "passed": true,
+      "detail": null,
+      "duration_ms": 1420.9
+    },
+    {
+      "n": 19,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "saved_schema",
+        "saved_a_badge",
+        "saved_b_badge",
+        "saved_a_coins",
+        "saved_b_coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 144.3
+    },
+    {
+      "n": 20,
+      "operation": "click",
+      "passed": true,
+      "detail": "switch",
+      "duration_ms": 7.3
+    },
+    {
+      "n": 21,
+      "operation": "expect",
+      "passed": true,
+      "detail": [
+        "slot",
+        "coins",
+        "version",
+        "saved_schema",
+        "saved_a_badge",
+        "saved_b_badge",
+        "saved_a_coins",
+        "saved_b_coins",
+        "storage",
+        "durable",
+        "persistent_fs"
+      ],
+      "duration_ms": 126.2
+    }
+  ],
+  "error": null,
+  "failure_category": null,
+  "failure_phase": null,
+  "failure_build": null,
+  "blocked_requests": [],
+  "console_errors": [],
+  "lifecycle_errors": [],
+  "settle_ms": 500,
+  "timeout_ms": 10000,
+  "strict_migration": false,
+  "viewport": {
+    "width": 960,
+    "height": 540
+  },
+  "input": "mouse",
+  "manifests": {
+    "v1": {
+      "index.apple-touch-icon.png": "4de9a93ef69d22e5c3640579404e2fdddb14008c73d8120268ab0dcf999afc45",
+      "index.audio.position.worklet.js": "9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9",
+      "index.audio.worklet.js": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
+      "index.html": "7beeb8115f9fc2eb0e51d1173e1af6c648e3f47454edfca75924b183dbf659df",
+      "index.icon.png": "bf68dd0bf74c96e995192784d2d58b5c5bb9683edba834184048284b5ff634a4",
+      "index.js": "c430d0e8fbfdbb756b1809ef7b5bb5a3131325ed100bd23c8ff9f353129bbd16",
+      "index.pck": "20cebb583e40f2ec7476cedd12d58b6ac852698715606e8438e0cd08aad1895a",
+      "index.png": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
+      "index.wasm": "ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0"
+    },
+    "v2": {
+      "index.apple-touch-icon.png": "4de9a93ef69d22e5c3640579404e2fdddb14008c73d8120268ab0dcf999afc45",
+      "index.audio.position.worklet.js": "9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9",
+      "index.audio.worklet.js": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
+      "index.html": "7c2a5cbc284c9fa3a06837580fb1cfcaf406f8f92428fddf289b70871e9fab7a",
+      "index.icon.png": "bf68dd0bf74c96e995192784d2d58b5c5bb9683edba834184048284b5ff634a4",
+      "index.js": "c430d0e8fbfdbb756b1809ef7b5bb5a3131325ed100bd23c8ff9f353129bbd16",
+      "index.pck": "7a6b55a9e24786a05a06abaef728184bf8285cc7720d8852918ebfc578e76f4b",
+      "index.png": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
+      "index.wasm": "ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0"
+    }
+  },
+  "duration_seconds": 7.949
+}
