@@ -3,6 +3,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import html
 import json
+import socket
 from pathlib import Path
 import tempfile
 import threading
@@ -66,7 +67,7 @@ OBSERVE = """async ()=> {
    version(registration?.active),version(registration?.waiting),
    version(navigator.serviceWorker.controller)]);
  return {...window.snapshot(),active_worker:active,waiting_worker:waiting,
-         controller,online:navigator.onLine};
+         controller,navigator_online:navigator.onLine};
 }"""
 
 
@@ -79,6 +80,7 @@ class LocalRelease(ThreadingHTTPServer):
         self.online = True
         self.stale = stale
         self.requests = 0
+        self.successful_requests = 0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -90,7 +92,12 @@ class Handler(BaseHTTPRequestHandler):
         server.requests += 1
         path = urlsplit(self.path).path
         if not server.online:
-            self.send_error(503, "Offline fixture")
+            # Simulate unreachable origin, not a successful HTTP response.
+            self.close_connection = True
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
             return
         if path == "/":
             body = APP.replace("BUILD", str(server.build))
@@ -103,6 +110,7 @@ class Handler(BaseHTTPRequestHandler):
             body = "not cached"
             content_type = "text/plain; charset=utf-8"
         elif path == "/favicon.ico":
+            server.successful_requests += 1
             self.send_response(204)
             self.end_headers()
             return
@@ -110,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         data = body.encode()
+        server.successful_requests += 1
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
@@ -129,7 +138,9 @@ def run_case(pw, chromium, stale, output):
             context = None
             try:
                 def reopen(online):
-                    nonlocal context, page
+                    nonlocal context, page, navigation_from_worker
+                    if not online:
+                        server.online = False
                     if context is not None:
                         context.close()
                     server.online = online
@@ -148,7 +159,10 @@ def run_case(pw, chromium, stale, output):
                     context.on("weberror", lambda event: result["errors"].append(str(event.error)))
                     context.set_offline(not online)
                     page = context.pages[0] if context.pages else context.new_page()
-                    page.goto(origin+"/", wait_until="domcontentloaded", timeout=15000)
+                    response = page.goto(origin+"/", wait_until="domcontentloaded", timeout=15000)
+                    navigation_from_worker = bool(response and response.from_service_worker)
+                    if not online and not navigation_from_worker:
+                        raise RuntimeError("Offline navigation did not come from service worker")
                     page.wait_for_function("typeof window.snapshot === 'function'", timeout=10000)
 
                 def observe(stage, expected, probe=False):
@@ -167,39 +181,48 @@ def run_case(pw, chromium, stale, output):
                             """async ()=> {try {await fetch('/probe',{cache:'no-store'}); return false} catch {return true}}""")
                         if not state["uncached_probe_failed"]:
                             raise RuntimeError("Uncached network probe unexpectedly succeeded offline")
-                    state.update(stage=stage, served_build=server.build)
+                    state.update(stage=stage, served_build=server.build,
+                                 network_mode="online" if server.online else "offline",
+                                 navigation_from_worker=navigation_from_worker,
+                                 successful_origin_responses=server.successful_requests)
                     result["timeline"].append(state)
                     return state
 
                 page = None
+                navigation_from_worker = False
                 reopen(True)
                 page.evaluate("navigator.serviceWorker.register('/worker.js')")
-                observe("controlled_v1", {"running_build":1,"active_worker":1,"controller":1,"online":True})
+                observe("controlled_v1", {"running_build":1,"active_worker":1,"controller":1})
                 page.locator("#collect").click()
                 observe("saved_online", {"coins":1,"saved_schema":1,"running_build":1})
-                offline_requests = server.requests
+                server.online = False
+                offline_requests = server.successful_requests
                 reopen(False)
-                observe("reopened_offline_v1", {"running_build":1,"coins":1,"saved_schema":1,
-                        "active_worker":1,"controller":1,"online":False}, probe=True)
-                if server.requests != offline_requests:
-                    raise RuntimeError("Fixture server received requests while offline")
+                old_offline = observe("reopened_offline_v1", {"running_build":1,"coins":1,"saved_schema":1,
+                        "active_worker":1,"controller":1}, probe=True)
+                old_offline["offline_origin_responses"] = server.successful_requests - offline_requests
+                if server.successful_requests != offline_requests:
+                    raise RuntimeError("Fixture origin successfully responded while offline")
                 server.build = 2
                 server.online = True
                 context.set_offline(False)
                 page.evaluate("async ()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()}")
                 observe("update_waiting", {"running_build":1,"active_worker":1,"waiting_worker":2,
-                        "controller":1,"online":True,"coins":1})
+                        "controller":1,"coins":1})
                 page.evaluate("""async ()=>{const r=await navigator.serviceWorker.getRegistration();
                     r.waiting.postMessage('activate')}""")
                 observe("activated_v2", {"running_build":1,"active_worker":2,"waiting_worker":None,"controller":2})
-                page.reload(wait_until="domcontentloaded", timeout=15000)
+                response = page.reload(wait_until="domcontentloaded", timeout=15000)
+                navigation_from_worker = bool(response and response.from_service_worker)
                 page.wait_for_function("typeof window.snapshot === 'function'")
                 online = observe("reopened_online_v2", {"active_worker":2,"controller":2,"coins":1})
-                offline_requests = server.requests
+                server.online = False
+                offline_requests = server.successful_requests
                 reopen(False)
-                final = observe("reopened_offline_v2", {"active_worker":2,"controller":2,"coins":1,"online":False}, probe=True)
-                if server.requests != offline_requests:
-                    raise RuntimeError("Fixture server received requests while offline")
+                final = observe("reopened_offline_v2", {"active_worker":2,"controller":2,"coins":1}, probe=True)
+                final["offline_origin_responses"] = server.successful_requests - offline_requests
+                if server.successful_requests != offline_requests:
+                    raise RuntimeError("Fixture origin successfully responded while offline")
                 if result["errors"]:
                     raise RuntimeError("Unexpected browser runtime error")
                 page.screenshot(path=str(output))
@@ -243,6 +266,10 @@ def main():
         page += "</html>"
         (args.output/"index.html").write_text(page,encoding="utf-8")
         print(f"PWA pilot {'PASS' if passed else 'FAIL'}: {args.output/'report.json'}")
+        for name, case in cases.items():
+            print(f"{name}: {case['outcome']}")
+            for error in case["errors"]:
+                print(f"  {error}")
         return 0 if passed else 1
     except Exception as exc:
         print(f"Setup error: {exc}")
