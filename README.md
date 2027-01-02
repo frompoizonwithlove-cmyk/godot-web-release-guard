@@ -4,7 +4,7 @@
 
 [![Runner CI](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/workflows/ci.yml)
 
-[Install](#get-started) · [See a failed report](#inspect-a-failure) · [Integrate a game](docs/integration.md) · [GitHub Actions](docs/github-actions.md) · [Verification](docs/verification.md)
+[See the real proof](#inspect-a-failure) · [Install](#get-started) · [Integrate a game](docs/integration.md) · [GitHub Actions](docs/github-actions.md) · [Verification](docs/verification.md)
 
 </div>
 
@@ -28,6 +28,8 @@ It is designed for the last mile of a web release: when both versions may work o
 
 ## Inspect a failure
 
+**No installation needed:** download the [paired evidence folder](docs/evidence/proof/) with this repository and open its `index.html`. Compare the original successful and deliberately broken Godot native migration reports from the same official CI run, including JSON and provenance checksums. The negative control detects a skipped schema migration; the synthetic coins themselves were preserved.
+
 This is a real test report from a deliberately broken Godot migration: the new build left the saved schema at 1 instead of migrating it to 2.
 
 <a href="docs/evidence/terminal-report.html"><img src="docs/evidence/terminal-report.png" width="100%" alt="Actual failed release report showing the schema mismatch, reached steps and diagnostics"></a>
@@ -42,9 +44,12 @@ Python 3.11+ and Chromium; install from a checkout (not PyPI).
 python -m pip install .
 python -m playwright install chromium
 godot-release-guard --doctor
+godot-release-guard --demo --output reports/demo
 ```
 
 Doctor runs a tiny isolated synthetic page, clicks a control and verifies its state after a real browser restart. It needs no game builds; use `--output reports/doctor` to retain the report. Exit 2 indicates an environment/setup problem. For development, run `python tools/smoke.py --check-installed` for the full suite.
+
+Open `reports/demo/index.html` to compare a working migration and an intentionally skipped migration in a tiny browser fixture (no Godot installation). The demo succeeds only when the good migration survives restart and the exact bad assertion is caught. It is not a test of a Godot game.
 
 For missing Linux browser dependencies, use `python -m playwright install --with-deps chromium`.
 

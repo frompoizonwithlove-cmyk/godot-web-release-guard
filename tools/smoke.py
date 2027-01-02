@@ -73,6 +73,12 @@ def check_installed_cli(browser):
         if not report.get("passed") or len(report.get("steps", [])) != 6:
             raise RuntimeError("Installed CLI did not produce the six-step passing report")
         print(f"Installed CLI {version}: PASS (6-step persistent-browser scenario)")
+        subprocess.run([executable, "--demo", "--output", str(root/"demo"), "--chromium", browser],
+                       cwd=root, env=env, check=True, timeout=180)
+        demo = json.loads((root/"demo"/"demo.json").read_text(encoding="utf-8"))
+        if not (demo.get("passed") and demo.get("healthy_passed") and demo.get("expected_regression_detected")):
+            raise RuntimeError("Installed CLI demo did not report both expected outcomes")
+        print("Installed CLI demo: PASS (healthy and expected semantic failure)")
 
 
 def main(argv=None):

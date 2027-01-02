@@ -1,0 +1,5 @@
+# Preserve byte-for-byte copies of original CI proof reports across platforms.
+docs/evidence/proof/native-migration/report.html -text
+docs/evidence/proof/native-migration/report.json -text
+docs/evidence/proof/native-negative/report.html -text
+docs/evidence/proof/native-negative/report.json -text

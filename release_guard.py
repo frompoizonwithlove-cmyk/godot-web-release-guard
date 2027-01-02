@@ -636,6 +636,71 @@ def run_doctor(output, chromium_path, timeout_ms, settle_ms, viewport, touch):
         return 2
 
 
+def run_demo(output, chromium_path, timeout_ms, settle_ms, viewport, touch):
+    """Run a positive and deliberate schema regression; never use game or user saves."""
+    output = output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory(prefix="release-guard-demo-") as directory:
+        root = Path(directory)
+        for name, version, migrate in (("v1", 1, False), ("v2", 2, True), ("v2-broken", 2, False)):
+            build = root / name
+            build.mkdir()
+            migration = "if(save.saved_schema===1){save.saved_schema=2;write();}" if migrate else ""
+            (build / "index.html").write_text(
+                '<!doctype html><meta charset="utf-8"><title>Synthetic migration</title>'
+                '<h1 id="summary"></h1><button id="collect">Collect a coin</button><script>'
+                f'const version={version};'
+                'let save=JSON.parse(localStorage.getItem("demo-save")||'
+                'JSON.stringify({coins:0,saved_schema:1}));'
+                'function write(){localStorage.setItem("demo-save",JSON.stringify(save))}'
+                + migration +
+                'function render(){document.querySelector("#summary").textContent='
+                '"Build "+version+" | Saved schema "+save.saved_schema+" | Coins "+save.coins;}'
+                'const b=document.querySelector("#collect");b.onclick=()=>{save.coins++;write();render()};'
+                'render();window.__releaseGuard={snapshot:()=>({version,...save}),'
+                'targets:()=>{const r=b.getBoundingClientRect();return {collect:[r.x+r.width/2,r.y+r.height/2]}}};'
+                '</script>', encoding="utf-8")
+        steps = [{"load":"v1"},{"expect":{"version":1,"coins":0,"saved_schema":1}},
+                 {"click":"collect"},{"expect":{"version":1,"coins":1,"saved_schema":1}},
+                 {"restart":True},{"expect":{"version":1,"coins":1,"saved_schema":1}},
+                 {"load":"v2"},{"expect":{"version":2,"coins":1,"saved_schema":2}},
+                 {"restart":True},{"expect":{"version":2,"coins":1,"saved_schema":2}}]
+        reports = {}
+        for case, v2 in (("healthy","v2"), ("known-broken","v2-broken")):
+            reports[case] = run_scenario(
+                {"v1":root/"v1", "v2":root/v2}, steps, output/case, chromium_path,
+                timeout_ms=timeout_ms, settle_ms=settle_ms, viewport=viewport, touch=touch,
+                strict_migration=True)
+    positive, negative = reports["healthy"], reports["known-broken"]
+    last = negative["steps"][-1] if negative["steps"] else {}
+    expected_difference = any(d["path"] == "/saved_schema" and d["expected"] == 2 and d["actual"] == 1
+                              for d in last.get("differences", []))
+    expected_failure = (not negative["passed"] and negative["failure_category"] == "assertion"
+                        and negative["failure_build"] == "v2" and last.get("n") == 8
+                        and expected_difference and not any(negative[k] for k in
+                        ("console_errors", "blocked_requests", "lifecycle_errors")))
+    passed = positive["passed"] and expected_failure
+    result = {"passed":passed, "browser_engine":"chromium",
+              "healthy_passed":positive["passed"], "expected_regression_detected":expected_failure}
+    (output/"demo.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    (output/"index.html").write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
+        '<title>Release Guard demo</title><style>body{font:17px system-ui;max-width:720px;margin:32px auto;padding:16px;'
+        'background:#101615;color:#edf5ef}a{color:#70edb0}</style>'
+        f'<h1>Demo validation: {"PASS" if passed else "FAILED"}</h1>'
+        f'<p>Browser engine: Chromium · Synthetic localStorage fixture, not a Godot game.</p>'
+        f'<p><a href="healthy/report.html">Working migration</a>: {"PASS" if positive["passed"] else "FAIL"}.</p>'
+        f'<p><a href="known-broken/report.html">Deliberately broken migration</a>: '
+        f'{"expected schema assertion failed" if expected_failure else "unexpected result"}.</p>'
+        '<p>The demonstration passes only when the working migration survives restart and the broken migration '
+        'fails for the expected saved-schema mismatch. It does not certify your game.</p></html>', encoding="utf-8")
+    print(f'Demo validation {"PASS" if passed else "FAIL"}: healthy migration and deliberate regression; {output/"index.html"}')
+    if any(r["failure_category"] == "setup" for r in reports.values()):
+        return 2
+    return 0 if passed else 1
+
+
 def read_suite(path, output):
     root = path.resolve().parent
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
@@ -723,6 +788,7 @@ def main():
     mode.add_argument("--scenario",type=Path)
     mode.add_argument("--suite",type=Path,help="Run an ordered release matrix with a fresh profile per case")
     mode.add_argument("--doctor",action="store_true",help="Check Chromium and isolated local persistence; not a game test")
+    mode.add_argument("--demo",action="store_true",help="Compare healthy and deliberately broken synthetic migrations")
     parser.add_argument("--output",type=Path,help="New report directory (required for scenario, optional for doctor)")
     parser.add_argument("--chromium")
     parser.add_argument("--timeout-ms", type=int, default=10000, help="Adapter, target and assertion timeout (100–120000 ms, default 10000)")
@@ -741,7 +807,11 @@ def main():
                 raise ValueError("Doctor does not run migration scenarios")
             return run_doctor(args.output,args.chromium,args.timeout_ms,args.settle_ms,viewport,args.touch)
         if args.output is None:
-            raise ValueError("--output is required with --scenario or --suite")
+            raise ValueError("--output is required with --scenario, --suite or --demo")
+        if args.demo:
+            if args.strict_migration:
+                raise ValueError("Demo always runs strict migration scenarios")
+            return run_demo(args.output,args.chromium,args.timeout_ms,args.settle_ms,viewport,args.touch)
         if args.suite:
             if args.strict_migration:
                 raise ValueError("Set strict_migration per suite case")

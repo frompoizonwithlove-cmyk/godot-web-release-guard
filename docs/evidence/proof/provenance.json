@@ -1,0 +1,11 @@
+{
+  "source_run": "https://github.com/frompoizonwithlove-cmyk/godot-web-release-guard/actions/runs/53211284840",
+  "artifact_id": 18430850675,
+  "source_type": "Original CI artifact files; unchanged",
+  "sha256": {
+    "native-migration/report.html": "f6b9da2d3927a92b28d2068f1d853c7170388cf47d5e86dc68cdd1f972ddac3d",
+    "native-migration/report.json": "19947c01ea676942018776c438fbc698f5f3b4cd311df86c00bdd7fccec3db03",
+    "native-negative/report.html": "c6c89cdbbd3d84cbbd372a152cacf95f318f37c80b5a3ecfbd12776da2555cfc",
+    "native-negative/report.json": "a131d6933aac9391cdd3675c53c04f7246371a65720101e155c840429bbe11d4"
+  }
+}
